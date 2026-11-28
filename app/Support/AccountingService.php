@@ -383,7 +383,8 @@ class AccountingService
         ?string $replacementReference = null,
     ): JournalEntry {
         return DB::transaction(function () use ($entry, $user, $reason, $replacementReference): JournalEntry {
-            $entry->loadMissing('lines.account');
+            // Use the persisted balance rather than a cached account relation.
+            $entry->load('lines.account');
 
             if ($entry->status === 'reversed') {
                 return $entry->reversal()->latest('id')->firstOrFail();
@@ -429,6 +430,7 @@ class AccountingService
             $reversal->save();
 
             foreach ($reversalLines as $line) {
+                $line['account']->refresh();
                 $reversal->lines()->create([
                     'account_id' => $line['account']->id,
                     'description' => $line['description'],
@@ -575,6 +577,7 @@ class AccountingService
         $entry->save();
 
         foreach ($lines as $line) {
+            $line['account']->refresh();
             $entry->lines()->create([
                 'account_id' => $line['account']->id,
                 'description' => $line['description'] ?? null,
