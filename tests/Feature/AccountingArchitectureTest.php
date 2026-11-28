@@ -432,6 +432,77 @@ class AccountingArchitectureTest extends TestCase
         ]);
     }
 
+    public function test_posted_journal_entry_cannot_be_updated_or_deleted(): void
+    {
+        $company = Company::create([
+            'name' => 'Locked Journal Co',
+            'country_code' => 'SA',
+            'currency' => 'SAR',
+        ]);
+        $user = $this->createOwner($company, 'locked-journal@example.com');
+        app(ChartOfAccountsSynchronizer::class)->synchronizeCompany($company);
+
+        $cashAccount = Account::where('company_id', $company->id)->where('code', '110101')->firstOrFail();
+        $revenueAccount = Account::where('company_id', $company->id)->where('code', '4101')->firstOrFail();
+        $entry = app(AccountingService::class)->createManualJournalEntry($company->id, $user, [
+            'entry_date' => '2026-04-01',
+            'description' => 'Locked adjustment',
+            'reference' => 'LOCK-1',
+            'lines' => [
+                ['account_id' => $cashAccount->id, 'debit' => 100, 'credit' => 0],
+                ['account_id' => $revenueAccount->id, 'debit' => 0, 'credit' => 100],
+            ],
+        ]);
+
+        try {
+            $entry->update(['description' => 'Tampered adjustment']);
+            $this->fail('A posted journal entry must not be editable.');
+        } catch (\LogicException $exception) {
+            $this->assertStringContainsString('locked', strtolower($exception->getMessage()));
+        }
+
+        try {
+            $entry->delete();
+            $this->fail('A posted journal entry must not be deletable.');
+        } catch (\LogicException $exception) {
+            $this->assertStringContainsString('locked', strtolower($exception->getMessage()));
+        }
+    }
+
+    public function test_reversal_entry_inverts_lines_and_records_audit_events(): void
+    {
+        $company = Company::create([
+            'name' => 'Reversal Co',
+            'country_code' => 'SA',
+            'currency' => 'SAR',
+        ]);
+        $user = $this->createOwner($company, 'reversal-journal@example.com');
+        app(ChartOfAccountsSynchronizer::class)->synchronizeCompany($company);
+
+        $cashAccount = Account::where('company_id', $company->id)->where('code', '110101')->firstOrFail();
+        $revenueAccount = Account::where('company_id', $company->id)->where('code', '4101')->firstOrFail();
+        $entry = app(AccountingService::class)->createManualJournalEntry($company->id, $user, [
+            'entry_date' => '2026-04-01',
+            'description' => 'Reversible adjustment',
+            'reference' => 'REV-1',
+            'lines' => [
+                ['account_id' => $cashAccount->id, 'debit' => 125, 'credit' => 0],
+                ['account_id' => $revenueAccount->id, 'debit' => 0, 'credit' => 125],
+            ],
+        ]);
+
+        $reversal = app(AccountingService::class)->createReversalEntry($entry, $user, 'تصحيح القيد');
+
+        $this->assertSame('reversed', $entry->fresh()->status);
+        $this->assertSame('posted', $reversal->status);
+        $this->assertSame($entry->id, (int) $reversal->reversal_of_id);
+        $this->assertSame(125.0, (float) $reversal->lines->where('account_id', $cashAccount->id)->firstOrFail()->credit);
+        $this->assertSame(125.0, (float) $reversal->lines->where('account_id', $revenueAccount->id)->firstOrFail()->debit);
+        $this->assertDatabaseCount('audit_logs', 2);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'journal.reversed', 'auditable_id' => $entry->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'journal.reversal_created', 'auditable_id' => $reversal->id]);
+    }
+
     private function createOwner(Company $company, string $email): User
     {
         return User::create([

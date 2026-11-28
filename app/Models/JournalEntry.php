@@ -6,10 +6,37 @@ use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 class JournalEntry extends Model
 {
     use BelongsToCompany;
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $entry): void {
+            if (!$entry->exists || !in_array($entry->getOriginal('status'), ['posted', 'reversed'], true)) {
+                return;
+            }
+
+            $dirty = array_keys($entry->getDirty());
+            $allowed = ['status', 'reversed_by', 'reversed_at', 'updated_at'];
+
+            if (
+                $entry->getOriginal('status') !== 'posted'
+                || array_diff($dirty, $allowed) !== []
+                || $entry->getAttribute('status') !== 'reversed'
+            ) {
+                throw new LogicException(__('accounting.journal_locked'));
+            }
+        });
+
+        static::deleting(function (self $entry): void {
+            if ($entry->isLocked()) {
+                throw new LogicException(__('accounting.journal_locked'));
+            }
+        });
+    }
 
     protected $fillable = [
         'entry_number',

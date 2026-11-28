@@ -4,7 +4,7 @@
 
 - [x] Remove root debug/delete utilities and the tracked seeded SQL dump from the product repository. Preserve any needed behavior as tested application code or documentation; do not delete user data.
 - [ ] Split `AccountingPageController` into focused controllers and services while preserving existing route names and behavior.
-- [ ] Prevent edits to posted journal entries. Corrections must use reversal entries and must record who performed the action, when it happened, what was reversed, and the replacement reference.
+- [x] Prevent edits to posted journal entries. Corrections must use reversal entries and must record who performed the action, when it happened, what was reversed, and the replacement reference.
 - [ ] Scope every company-owned query by `company_id` through reusable tenant/company scopes and verify cross-company access returns not-found behavior. **Foundation scope and middleware are in place; focused cross-company feature tests remain.**
 - [ ] Add English and German language files and move new/existing user-facing strings out of controllers and views where touched. Preserve the existing Arabic UI as a frozen country-pack-compatible locale. **Core Phase 1 strings are added; existing hard-coded UI remains to be migrated.**
 - [ ] Make tax configurable by rate, type, country, region, and effective dates. Preserve the Gulf pack and avoid hard-coded country assumptions in shared accounting flows. **Schema and effective-date query scope are added; full country-pack migration remains.**
@@ -14,7 +14,7 @@
 
 ### Phase 1 implementation note
 
-The reusable `CompanyContext`, company global scope, audit-log schema/model/logger, journal reversal/lock columns, and tax jurisdiction/effective-date schema are implemented. Posted-entry enforcement and reversal-aware `AccountingService` behavior remain open because the current service still contains legacy resynchronization paths that must be migrated transaction-by-transaction without breaking existing accounting behavior.
+The reusable `CompanyContext`, company global scope, audit-log schema/model/logger, journal reversal/lock columns, and tax jurisdiction/effective-date schema are implemented. Posted-entry enforcement and reversal-aware `AccountingService` behavior are now implemented and covered by focused tests. Controller extraction, broader tenant-isolation coverage, and migration of remaining hard-coded UI strings remain open.
 
 ## Phase 2 — Website and account experience
 
