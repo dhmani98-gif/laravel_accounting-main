@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>تسجيل الدخول - نظام المحاسبة المتقدم</title>
+    <title>{{ __('workspace.login_title') }} - SmartBooks</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap{{ app()->getLocale() === 'ar' ? '.rtl' : '' }}.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -63,8 +63,8 @@
     <div class="login-card">
         <div class="text-center mb-4">
             <i class="fas fa-chart-line logo"></i>
-            <h2>تسجيل الدخول</h2>
-            <p class="text-muted">أهلاً بعودتك!</p>
+            <h2>{{ __('workspace.login_title') }}</h2>
+            <p class="text-muted">{{ __('workspace.welcome_back') }}</p>
         </div>
 
         @if ($errors->any())
@@ -84,38 +84,38 @@
         <form method="POST" action="{{ route('login.store') }}">
             @csrf
             <div class="mb-3">
-                <label for="email" class="form-label"><i class="fas fa-envelope ms-2"></i> البريد الإلكتروني</label>
+                <label for="email" class="form-label"><i class="fas fa-envelope ms-2"></i> {{ __('workspace.email') }}</label>
                 <input type="email" class="form-control" id="email" name="email" value="{{ old('email') }}" required>
             </div>
 
             <div class="mb-3">
-                <label for="password" class="form-label"><i class="fas fa-lock ms-2"></i> كلمة المرور</label>
+                <label for="password" class="form-label"><i class="fas fa-lock ms-2"></i> {{ __('ui.password') }}</label>
                 <input type="password" class="form-control" id="password" name="password" required>
             </div>
 
             <div class="mb-3 form-check">
                 <input type="checkbox" class="form-check-input" id="remember" name="remember">
-                <label class="form-check-label" for="remember">تذكرني</label>
+                <label class="form-check-label" for="remember">{{ __('workspace.remember_me') }}</label>
             </div>
 
             <button type="submit" class="btn btn-primary btn-login w-100 mb-3">
                 <i class="fas fa-sign-in-alt ms-2"></i>
-                تسجيل الدخول
+                {{ __('workspace.login_title') }}
             </button>
         </form>
 
         <div class="text-center">
-            <p class="mb-0">ليس لديك حساب؟</p>
+            <p class="mb-0">{{ __('workspace.no_account') }}</p>
             <a href="{{ route('register') }}" class="text-decoration-none">
                 <i class="fas fa-user-plus ms-2"></i>
-                إنشاء حساب جديد
+                {{ __('workspace.create_account') }}
             </a>
         </div>
 
         <div class="text-center mt-3">
             <a href="{{ route('landing') }}" class="text-muted text-decoration-none">
                 <i class="fas fa-arrow-right ms-2"></i>
-                العودة للصفحة الرئيسية
+                {{ __('workspace.back_home') }}
             </a>
         </div>
     </div>
