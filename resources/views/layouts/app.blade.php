@@ -12,7 +12,7 @@
     @stack('styles')
 </head>
 <body>
-    <a class="skip-link" href="#main-content">{{ __('navigation.dashboard') }}</a>
+    <a class="skip-link" href="#main-content">{{ __('navigation.skip_to_content') }}</a>
     @php($currentUser = request()->user())
     @php($currentCompany = auth()->user()?->company ?? \App\Models\Company::first())
     <div class="sidebar" id="sidebar">
@@ -25,7 +25,7 @@
             @endif
         </div>
 
-        <nav class="sidebar-nav">
+        <nav class="sidebar-nav" aria-label="{{ __('navigation.main_navigation') }}">
             <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}">
                 <i class="fas fa-tachometer-alt"></i>
                 <span>{{ __('navigation.dashboard') }}</span>
@@ -115,12 +115,12 @@
         </nav>
     </div>
 
-    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar(false)"></div>
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar(false)" aria-hidden="true"></div>
 
     <div class="main-content" id="main-content">
         <nav class="top-navbar">
-            <button type="button" class="btn btn-link sidebar-toggle" onclick="toggleSidebar()" aria-label="{{ __('navigation.open_menu') }}">
-                <i class="fas fa-bars"></i>
+            <button type="button" class="btn btn-link sidebar-toggle" onclick="toggleSidebar()" aria-label="{{ __('navigation.open_menu') }}" aria-expanded="false" aria-controls="sidebar">
+                <i class="fas fa-bars" aria-hidden="true"></i>
             </button>
             
             @if($currentCompany?->logo_url)
@@ -141,8 +141,8 @@
                     </select>
                 </form>
                 <div class="dropdown">
-                    <button class="btn btn-link dropdown-toggle" data-bs-toggle="dropdown">
-                        <i class="fas fa-user-circle"></i>
+                    <button class="btn btn-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ __('navigation.account_menu') }}">
+                        <i class="fas fa-user-circle" aria-hidden="true"></i>
                         {{ $currentUser?->full_name }}
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
@@ -182,7 +182,7 @@
                 @if (session()->has($flashType))
                     <div class="alert alert-{{ $flashType === 'error' ? 'danger' : $flashType }} alert-dismissible fade show" role="alert">
                         {{ session($flashType) }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('navigation.close_alert') }}"></button>
                     </div>
                 @endif
             @endforeach
@@ -194,14 +194,14 @@
                             <li>{{ $error }}</li>
                         @endforeach
                     </ul>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('navigation.close_alert') }}"></button>
                 </div>
             @endif
         </div>
 
-        <div class="container-fluid px-4 py-3">
+        <main id="main-content" class="container-fluid px-4 py-3" tabindex="-1">
             @yield('content')
-        </div>
+        </main>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
