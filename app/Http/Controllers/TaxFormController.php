@@ -20,6 +20,22 @@ class TaxFormController extends Controller
     ) {
     }
 
+    public function page(Request $request)
+    {
+        $definitions = DB::table('tax_form_definitions')
+            ->whereIn('code', ['DE-UStVA', 'US-1040', 'US-1120'])
+            ->where('status', '!=', 'retired')
+            ->orderByDesc('tax_year')
+            ->orderBy('jurisdiction')
+            ->get();
+
+        return view('tax.forms', [
+            'definitions' => $definitions,
+            'currencies' => config('payment.currencies', []),
+            'gateways' => config('payment.gateways', []),
+        ]);
+    }
+
     public function definitions(Request $request): JsonResponse
     {
         $query = DB::table('tax_form_definitions')

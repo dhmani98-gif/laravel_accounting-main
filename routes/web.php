@@ -7,6 +7,8 @@ use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProductReportController;
 use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\TaxFormController;
+use App\Http\Controllers\LocalizationController;
 
 // Authentication Routes
 Route::get('/', [AuthController::class, 'showLanding'])->name('landing');
@@ -26,6 +28,9 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'password.change', 'company']);
 
 Route::middleware(['auth', 'password.change', 'company'])->group(function () {
+    Route::post('/preferences/language', [LocalizationController::class, 'update'])->name('preferences.language.update');
+    Route::get('/tax-center', [TaxFormController::class, 'page'])->name('tax.center')->middleware('permission:view_reports');
+
     Route::middleware('permission:manage_invoices')->group(function () {
         Route::get('/invoices', [AccountingPageController::class, 'invoices'])->name('invoices');
         Route::get('/invoices/create', [AccountingPageController::class, 'invoiceCreate'])->name('invoices.create');

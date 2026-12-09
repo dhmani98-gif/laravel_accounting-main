@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -100,6 +100,10 @@
                     <i class="fas fa-chart-bar"></i>
                     <span>التقارير</span>
                 </a>
+                <a href="{{ route('tax.center') }}" class="nav-link {{ request()->routeIs('tax.center') ? 'active' : '' }}">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                    <span>{{ __('messages.tax_center') }}</span>
+                </a>
             @endif
             @if ($currentUser?->hasPermission('manage_settings'))
                 <a href="{{ route('settings') }}" class="nav-link {{ request()->routeIs('settings') ? 'active' : '' }}">
@@ -126,6 +130,15 @@
             @endif
 
             <div class="top-nav-right">
+                <form method="POST" action="{{ route('preferences.language.update') }}" class="d-inline-flex align-items-center me-2">
+                    @csrf
+                    <label class="visually-hidden" for="languageSwitcher">{{ __('messages.switch_language') }}</label>
+                    <select id="languageSwitcher" name="language" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="{{ __('messages.switch_language') }}">
+                        <option value="ar" {{ app()->getLocale() === 'ar' ? 'selected' : '' }}>العربية</option>
+                        <option value="en" {{ app()->getLocale() === 'en' ? 'selected' : '' }}>English</option>
+                        <option value="de" {{ app()->getLocale() === 'de' ? 'selected' : '' }}>Deutsch</option>
+                    </select>
+                </form>
                 <div class="dropdown">
                     <button class="btn btn-link dropdown-toggle" data-bs-toggle="dropdown">
                         <i class="fas fa-user-circle"></i>
