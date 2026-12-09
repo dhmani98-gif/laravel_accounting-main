@@ -83,6 +83,15 @@ return [
             'fiscal_year_start' => '01-01',
             'zatca_enabled' => false
         ],
+        'DE' => [
+            'name' => 'Germany',
+            'name_ar' => 'ألمانيا',
+            'currency' => 'EUR',
+            'vat_rate' => 19.0,
+            'tax_number_label' => 'Steuernummer / USt-IdNr.',
+            'fiscal_year_start' => '01-01',
+            'zatca_enabled' => false
+        ],
         'EG' => [
             'name' => 'Egypt',
             'name_ar' => 'مصر',
@@ -111,7 +120,7 @@ return [
     'defaults' => [
         'country_code' => 'SA',
         'currency' => 'SAR',
-        'language' => 'ar',
+        'language' => 'en',
         'date_format' => 'Y-m-d',
         'time_format' => 'H:i',
         'timezone' => 'Asia/Riyadh',
@@ -225,16 +234,18 @@ return [
     |--------------------------------------------------------------------------
     */
     'localization' => [
-        'supported_locales' => ['en', 'ar'],
-        'default_locale' => 'ar',
+        'supported_locales' => ['en', 'de', 'ar'],
+        'default_locale' => 'en',
         'rtl_locales' => ['ar'],
         'date_formats' => [
             'en' => 'M d, Y',
-            'ar' => 'd M, Y'
+            'ar' => 'd M, Y',
+            'de' => 'd.m.Y'
         ],
         'currency_formats' => [
             'SAR' => ['symbol' => 'ر.س', 'position' => 'before'],
             'USD' => ['symbol' => '$', 'position' => 'before'],
+            'EUR' => ['symbol' => '€', 'position' => 'before'],
             'AED' => ['symbol' => 'د.إ', 'position' => 'before'],
             'EGP' => ['symbol' => 'ج.م', 'position' => 'before'],
             'JOD' => ['symbol' => 'د.أ', 'position' => 'before']

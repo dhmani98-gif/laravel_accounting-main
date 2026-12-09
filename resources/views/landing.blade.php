@@ -2,659 +2,84 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام المحاسبة المتقدم</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="SmartBooks accounting for US and European small businesses: invoicing, bookkeeping and tax-ready workflows.">
+    <title>SmartBooks | محاسبة جاهزة للنمو في أمريكا وأوروبا</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap');
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: 'Tajawal', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            overflow-x: hidden;
-            position: relative;
-        }
-        
-        /* Animated Background */
-        .bg-animation {
-            position: fixed;
-            width: 100%;
-            height: 100%;
-            top: 0;
-            left: 0;
-            z-index: -1;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        }
-        
-        .bg-animation::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-image: 
-                radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
-                radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.3) 0%, transparent 50%),
-                radial-gradient(circle at 40% 40%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
-            animation: bgMove 20s ease-in-out infinite;
-        }
-        
-        @keyframes bgMove {
-            0%, 100% { transform: translate(0, 0) rotate(0deg); }
-            33% { transform: translate(30px, -30px) rotate(120deg); }
-            66% { transform: translate(-20px, 20px) rotate(240deg); }
-        }
-        
-        /* Navigation */
-        .navbar {
-            background: rgba(255, 255, 255, 0.1) !important;
-            backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            padding: 15px 0;
-            transition: all 0.3s ease;
-        }
-        
-        .navbar-brand {
-            font-weight: 900;
-            font-size: 1.5rem;
-            color: white !important;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        
-        .navbar-nav .nav-link {
-            color: rgba(255, 255, 255, 0.9) !important;
-            font-weight: 500;
-            margin: 0 10px;
-            padding: 8px 16px !important;
-            border-radius: 25px;
-            transition: all 0.3s ease;
-        }
-        
-        .navbar-nav .nav-link:hover {
-            background: rgba(255, 255, 255, 0.2);
-            transform: translateY(-2px);
-        }
-        
-        /* Hero Section */
-        .hero-section {
-            padding: 120px 0 80px;
-            color: white;
-            position: relative;
-        }
-        
-        .hero-title {
-            font-size: 3.5rem;
-            font-weight: 900;
-            line-height: 1.2;
-            margin-bottom: 2rem;
-            text-shadow: 0 4px 8px rgba(0,0,0,0.2);
-            background: linear-gradient(45deg, #ffffff, #f8f9fa);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        
-        .hero-subtitle {
-            font-size: 1.3rem;
-            font-weight: 400;
-            line-height: 1.6;
-            margin-bottom: 3rem;
-            color: rgba(255, 255, 255, 0.9);
-            text-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        
-        .hero-buttons {
-            gap: 1.5rem;
-        }
-        
-        .btn-hero {
-            padding: 15px 40px;
-            font-size: 1.1rem;
-            font-weight: 700;
-            border-radius: 50px;
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            transition: all 0.4s ease;
-            border: 2px solid transparent;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        .btn-hero-primary {
-            background: linear-gradient(45deg, #667eea, #764ba2);
-            color: white;
-            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
-        }
-        
-        .btn-hero-primary:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.6);
-        }
-        
-        .btn-hero-secondary {
-            background: rgba(255, 255, 255, 0.1);
-            color: white;
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            backdrop-filter: blur(10px);
-        }
-        
-        .btn-hero-secondary:hover {
-            background: rgba(255, 255, 255, 0.2);
-            transform: translateY(-3px);
-            border-color: rgba(255, 255, 255, 0.5);
-        }
-        
-        /* Hero Image */
-        .hero-image {
-            position: relative;
-            height: 500px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .hero-graphic {
-            width: 400px;
-            height: 400px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            backdrop-filter: blur(20px);
-            border: 2px solid rgba(255, 255, 255, 0.2);
-            position: relative;
-            animation: float 6s ease-in-out infinite;
-        }
-        
-        @keyframes float {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-20px) rotate(5deg); }
-        }
-        
-        .hero-graphic i {
-            font-size: 180px;
-            background: linear-gradient(45deg, #667eea, #764ba2);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-        
-        /* Floating Elements */
-        .floating-element {
-            position: absolute;
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 15px;
-            padding: 15px;
-            animation: floatElement 8s ease-in-out infinite;
-        }
-        
-        .floating-element:nth-child(1) {
-            top: 10%;
-            right: 10%;
-            width: 80px;
-            height: 80px;
-            animation-delay: 0s;
-        }
-        
-        .floating-element:nth-child(2) {
-            top: 60%;
-            right: 5%;
-            width: 60px;
-            height: 60px;
-            animation-delay: 2s;
-        }
-        
-        .floating-element:nth-child(3) {
-            top: 30%;
-            left: 5%;
-            width: 70px;
-            height: 70px;
-            animation-delay: 4s;
-        }
-        
-        @keyframes floatElement {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-30px) rotate(10deg); }
-        }
-        
-        /* Feature Cards */
-        .features-section {
-            padding: 80px 0;
-            position: relative;
-        }
-        
-        .section-title {
-            font-size: 2.5rem;
-            font-weight: 900;
-            text-align: center;
-            margin-bottom: 1rem;
-            color: white;
-            text-shadow: 0 4px 8px rgba(0,0,0,0.2);
-        }
-        
-        .section-subtitle {
-            font-size: 1.2rem;
-            text-align: center;
-            margin-bottom: 4rem;
-            color: rgba(255, 255, 255, 0.8);
-        }
-        
-        .feature-card {
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(20px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 20px;
-            padding: 40px 30px;
-            margin: 20px 0;
-            transition: all 0.4s ease;
-            position: relative;
-            overflow: hidden;
-            height: 100%;
-        }
-        
-        .feature-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(45deg, rgba(255, 255, 255, 0.1), transparent);
-            opacity: 0;
-            transition: opacity 0.4s ease;
-        }
-        
-        .feature-card:hover {
-            transform: translateY(-15px) scale(1.02);
-            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
-            border-color: rgba(255, 255, 255, 0.4);
-        }
-        
-        .feature-card:hover::before {
-            opacity: 1;
-        }
-        
-        .feature-icon {
-            width: 80px;
-            height: 80px;
-            background: linear-gradient(45deg, #667eea, #764ba2);
-            border-radius: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 25px;
-            font-size: 2rem;
-            color: white;
-            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
-            transition: all 0.4s ease;
-        }
-        
-        .feature-card:hover .feature-icon {
-            transform: scale(1.1) rotate(5deg);
-            box-shadow: 0 15px 40px rgba(102, 126, 234, 0.5);
-        }
-        
-        .feature-title {
-            font-size: 1.5rem;
-            font-weight: 700;
-            margin-bottom: 1rem;
-            color: white;
-        }
-        
-        .feature-description {
-            font-size: 1rem;
-            line-height: 1.6;
-            color: rgba(255, 255, 255, 0.8);
-        }
-        
-        /* Stats Section */
-        .stats-section {
-            padding: 80px 0;
-            background: rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(20px);
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        
-        .stat-card {
-            text-align: center;
-            padding: 30px;
-        }
-        
-        .stat-number {
-            font-size: 3rem;
-            font-weight: 900;
-            color: white;
-            margin-bottom: 1rem;
-            text-shadow: 0 4px 8px rgba(0,0,0,0.2);
-        }
-        
-        .stat-label {
-            font-size: 1.2rem;
-            color: rgba(255, 255, 255, 0.8);
-            font-weight: 500;
-        }
-        
-        /* Footer */
-        footer {
-            background: rgba(0, 0, 0, 0.2);
-            backdrop-filter: blur(20px);
-            border-top: 1px solid rgba(255, 255, 255, 0.1);
-            padding: 40px 0;
-            color: white;
-            text-align: center;
-        }
-        
-        .footer-content {
-            max-width: 600px;
-            margin: 0 auto;
-        }
-        
-        .social-links {
-            margin: 20px 0;
-        }
-        
-        .social-links a {
-            color: white;
-            font-size: 1.5rem;
-            margin: 0 15px;
-            transition: all 0.3s ease;
-            opacity: 0.8;
-        }
-        
-        .social-links a:hover {
-            opacity: 1;
-            transform: translateY(-3px);
-        }
-        
-        /* Responsive */
-        @media (max-width: 768px) {
-            .hero-title {
-                font-size: 2.5rem;
-            }
-            
-            .hero-subtitle {
-                font-size: 1.1rem;
-            }
-            
-            .hero-buttons {
-                flex-direction: column;
-                align-items: center;
-            }
-            
-            .btn-hero {
-                width: 250px;
-                justify-content: center;
-            }
-            
-            .hero-graphic {
-                width: 300px;
-                height: 300px;
-            }
-            
-            .hero-graphic i {
-                font-size: 120px;
-            }
-        }
+        :root { --ink:#122033; --muted:#617083; --navy:#112a46; --blue:#2161ff; --mint:#dff8ee; --line:#e6edf4; }
+        * { box-sizing:border-box; }
+        body { margin:0; color:var(--ink); background:#f8fbff; font-family:'Inter','Tajawal',sans-serif; }
+        .hero { background: radial-gradient(circle at 85% 10%,#dce8ff 0,transparent 32%), linear-gradient(135deg,#f8fbff 0%,#edf5ff 100%); }
+        .navbar { padding:1.1rem 0; background:rgba(248,251,255,.88); backdrop-filter:blur(12px); }
+        .brand { color:var(--navy); font-weight:800; letter-spacing:-.03em; font-size:1.35rem; }
+        .brand-mark { width:34px;height:34px;display:inline-grid;place-items:center;border-radius:10px;background:var(--blue);color:#fff;margin-left:.5rem; }
+        .nav-link { color:var(--ink)!important; font-weight:600; }
+        .hero-copy { padding:6.5rem 0 5rem; }
+        .eyebrow { display:inline-flex; gap:.5rem; align-items:center; color:var(--blue); background:#eaf0ff; border-radius:999px; padding:.45rem .85rem; font-weight:700; font-size:.85rem; }
+        h1 { font-size:clamp(2.5rem,5vw,4.7rem); line-height:1.03; letter-spacing:-.06em; font-weight:800; max-width:680px; margin:1.4rem 0; }
+        .lead { color:var(--muted); font-size:1.15rem; line-height:1.75; max-width:610px; }
+        .btn-primary { background:var(--blue); border-color:var(--blue); padding:.85rem 1.35rem; font-weight:700; }
+        .btn-outline-dark { padding:.85rem 1.35rem; font-weight:700; }
+        .dashboard-card { border:1px solid var(--line); border-radius:24px; background:#fff; box-shadow:0 24px 70px rgba(25,58,110,.15); padding:1.2rem; transform:rotate(1.5deg); }
+        .metric { border:1px solid var(--line); border-radius:15px; padding:1rem; }
+        .metric strong { font-size:1.55rem; display:block; }
+        .metric small { color:var(--muted); }
+        .section { padding:5.5rem 0; }
+        .section-title { font-weight:800; letter-spacing:-.04em; font-size:2.4rem; }
+        .section-subtitle { color:var(--muted); max-width:650px; }
+        .feature { height:100%; background:#fff; border:1px solid var(--line); border-radius:18px; padding:1.6rem; }
+        .feature i { color:var(--blue); font-size:1.4rem; background:#edf2ff; border-radius:12px; padding:.8rem; margin-bottom:1rem; }
+        .feature h3 { font-size:1.15rem; font-weight:800; }
+        .feature p { color:var(--muted); line-height:1.7; margin-bottom:0; }
+        .market { background:var(--navy); color:#fff; border-radius:28px; padding:2.5rem; }
+        .market p { color:#c6d4e5; }
+        .market-chip { display:inline-block; border:1px solid rgba(255,255,255,.2); border-radius:999px; padding:.5rem .8rem; margin:.25rem; color:#e9f0f8; }
+        footer { border-top:1px solid var(--line); color:var(--muted); padding:2rem 0; }
+        @media(max-width:767px){ .hero-copy{padding:4rem 0 3rem}.dashboard-card{margin-top:2rem;transform:none} h1{font-size:2.8rem}.market{padding:1.5rem} }
     </style>
 </head>
 <body>
-    <div class="bg-animation"></div>
-    
-    <!-- Navigation -->
+<header class="hero">
     <nav class="navbar navbar-expand-lg">
         <div class="container">
-            <a class="navbar-brand" href="#">
-                <i class="fas fa-chart-line ms-2"></i>
-                نظام المحاسبة المتقدم
-            </a>
-            <div class="navbar-nav ms-auto">
+            <a class="navbar-brand brand" href="{{ route('landing') }}"><span class="brand-mark"><i class="fas fa-chart-line"></i></span>SmartBooks</a>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <a class="nav-link d-none d-md-inline" href="#features">المزايا</a>
                 <a class="nav-link" href="{{ route('login') }}">تسجيل الدخول</a>
-                <a class="nav-link" href="{{ route('register') }}">إنشاء حساب</a>
+                <a class="btn btn-primary rounded-pill" href="{{ route('register') }}">ابدأ مجانًا</a>
             </div>
         </div>
     </nav>
-
-    <!-- Hero Section -->
-    <div class="container hero-section">
-        <div class="row align-items-center">
-            <div class="col-lg-6" data-aos="fade-right">
-                <h1 class="hero-title">
-                    نظام محاسبي متكامل لشركتك
-                </h1>
-                <p class="hero-subtitle">
-                    أدارة مالية شاملة، فواتير ذكية، تقارير دقيقة، وكل ما تحتاجه لإدارة أعمالك بفعالية واحترافية
-                </p>
-                <div class="d-flex hero-buttons">
-                    <a href="{{ route('register') }}" class="btn-hero btn-hero-primary">
-                        <i class="fas fa-rocket ms-2"></i>
-                        ابدأ مجاناً
-                    </a>
-                    <a href="{{ route('login') }}" class="btn-hero btn-hero-secondary">
-                        تسجيل الدخول
-                    </a>
+    <div class="container hero-copy">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-7">
+                <span class="eyebrow"><i class="fas fa-globe"></i> جاهز للشركات في الولايات المتحدة وأوروبا</span>
+                <h1>محاسبة واضحة تساعدك على النمو بثقة.</h1>
+                <p class="lead">فواتير، مصروفات، تقارير، وربط ضريبي منظم للشركات الصغيرة والفرق المالية. ابدأ بإعداد بلدك وعملتك ولغتك، ثم اعمل من مساحة واحدة.</p>
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <a class="btn btn-primary rounded-pill" href="{{ route('register') }}">أنشئ حسابك خلال دقائق <i class="fas fa-arrow-left me-2"></i></a>
+                    <a class="btn btn-outline-dark rounded-pill" href="#features">اكتشف المنصة</a>
                 </div>
+                <p class="small text-muted mt-3"><i class="fas fa-check-circle text-success"></i> تجربة مجانية لمدة 14 يومًا، بلا بطاقة ائتمانية</p>
             </div>
-            <div class="col-lg-6" data-aos="fade-left">
-                <div class="hero-image">
-                    <div class="floating-element"></div>
-                    <div class="floating-element"></div>
-                    <div class="floating-element"></div>
-                    <div class="hero-graphic">
-                        <i class="fas fa-chart-pie"></i>
-                    </div>
+            <div class="col-lg-5">
+                <div class="dashboard-card">
+                    <div class="d-flex justify-content-between align-items-center mb-4"><strong>Financial overview</strong><span class="badge text-bg-success">Live</span></div>
+                    <div class="row g-2 mb-3"><div class="col-6"><div class="metric"><small>Revenue</small><strong>$48,260</strong><span class="text-success small">+12.8%</span></div></div><div class="col-6"><div class="metric"><small>Receivables</small><strong>$9,840</strong><span class="text-primary small">24 open</span></div></div></div>
+                    <div class="p-3 rounded-4" style="background:#f4f8ff"><div class="d-flex justify-content-between small mb-2"><span>Tax-ready records</span><strong>86%</strong></div><div class="progress" style="height:9px"><div class="progress-bar" style="width:86%;background:#2161ff"></div></div></div>
+                    <div class="d-flex gap-2 mt-3 small text-muted"><span><i class="fas fa-shield-halved text-primary"></i> Audit trail</span><span><i class="fas fa-file-invoice text-primary"></i> Tax forms</span></div>
                 </div>
             </div>
         </div>
     </div>
-
-    <!-- Features Section -->
-    <div class="features-section">
-        <div class="container">
-            <h2 class="section-title" data-aos="fade-up">مميزات استثنائية</h2>
-            <p class="section-subtitle" data-aos="fade-up" data-aos-delay="100">
-                كل ما تحتاجه لإدارة أعمالك في مكان واحد
-            </p>
-            
-            <div class="row">
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="200">
-                    <div class="feature-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-file-invoice-dollar"></i>
-                        </div>
-                        <h3 class="feature-title">فواتير ذكية</h3>
-                        <p class="feature-description">
-                            إنشاء وإدارة الفواتير الضريبية بسهولة تامة مع دعم كامل للضرائب المحلية
-                        </p>
-                    </div>
-                </div>
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="300">
-                    <div class="feature-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-chart-bar"></i>
-                        </div>
-                        <h3 class="feature-title">تقارير مالية</h3>
-                        <p class="feature-description">
-                            تحليلات متقدمة وتقارير مفصلة للأداء المالي واتخاذ قرارات ذكية
-                        </p>
-                    </div>
-                </div>
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="400">
-                    <div class="feature-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-shield-alt"></i>
-                        </div>
-                        <h3 class="feature-title">آمن وموثوق</h3>
-                        <p class="feature-description">
-                            حماية البيانات والامتثال للمعايير المحلية والدولية
-                        </p>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="row mt-4">
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="500">
-                    <div class="feature-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-users"></i>
-                        </div>
-                        <h3 class="feature-title">إدارة الموارد البشرية</h3>
-                        <p class="feature-description">
-                            رواتب، موظفين، وإدارة التأمينات الاجتماعية بكفاءة عالية
-                        </p>
-                    </div>
-                </div>
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="600">
-                    <div class="feature-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-warehouse"></i>
-                        </div>
-                        <h3 class="feature-title">إدارة المخزون</h3>
-                        <p class="feature-description">
-                            تتبع المنتجات والمخزون بشكل فعال وذكي
-                        </p>
-                    </div>
-                </div>
-                <div class="col-md-4" data-aos="fade-up" data-aos-delay="700">
-                    <div class="feature-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-calculator"></i>
-                        </div>
-                        <h3 class="feature-title">ضرائب محلية</h3>
-                        <p class="feature-description">
-                            دعم ضريبة القيمة المضافة لجميع دول المنطقة
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Stats Section -->
-    <div class="stats-section">
-        <div class="container">
-            <div class="row">
-                <div class="col-md-3" data-aos="fade-up" data-aos-delay="200">
-                    <div class="stat-card">
-                        <div class="stat-number" data-count="1000">0</div>
-                        <div class="stat-label">شركة تثق بنا</div>
-                    </div>
-                </div>
-                <div class="col-md-3" data-aos="fade-up" data-aos-delay="300">
-                    <div class="stat-card">
-                        <div class="stat-number" data-count="50000">0</div>
-                        <div class="stat-label">فاتورة شهرياً</div>
-                    </div>
-                </div>
-                <div class="col-md-3" data-aos="fade-up" data-aos-delay="400">
-                    <div class="stat-card">
-                        <div class="stat-number" data-count="99">0</div>
-                        <div class="stat-label">% رضا العملاء</div>
-                    </div>
-                </div>
-                <div class="col-md-3" data-aos="fade-up" data-aos-delay="500">
-                    <div class="stat-card">
-                        <div class="stat-number" data-count="24">0</div>
-                        <div class="stat-label">دعم على مدار الساعة</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Footer -->
-    <footer>
-        <div class="container">
-            <div class="footer-content">
-                <h4 class="mb-3">نظام المحاسبة المتقدم</h4>
-                <p class="mb-3">حلول محاسبية متكاملة للشركات الناشئة والنمو</p>
-                <div class="social-links">
-                    <a href="#"><i class="fab fa-facebook"></i></a>
-                    <a href="#"><i class="fab fa-twitter"></i></a>
-                    <a href="#"><i class="fab fa-linkedin"></i></a>
-                    <a href="#"><i class="fab fa-instagram"></i></a>
-                </div>
-                <p class="mb-0 mt-3">&copy; 2024 نظام المحاسبة المتقدم. جميع الحقوق محفوظة.</p>
-            </div>
-        </div>
-    </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script>
-        // Initialize AOS
-        AOS.init({
-            duration: 1000,
-            once: true,
-            offset: 100
-        });
-        
-        // Animated Counter
-        function animateCounter() {
-            const counters = document.querySelectorAll('[data-count]');
-            
-            counters.forEach(counter => {
-                const target = parseInt(counter.getAttribute('data-count'));
-                const duration = 2000;
-                const increment = target / (duration / 16);
-                let current = 0;
-                
-                const updateCounter = () => {
-                    current += increment;
-                    if (current < target) {
-                        counter.textContent = Math.floor(current).toLocaleString();
-                        requestAnimationFrame(updateCounter);
-                    } else {
-                        counter.textContent = target.toLocaleString();
-                    }
-                };
-                
-                // Start animation when element is in view
-                const observer = new IntersectionObserver((entries) => {
-                    entries.forEach(entry => {
-                        if (entry.isIntersecting) {
-                            updateCounter();
-                            observer.unobserve(entry.target);
-                        }
-                    });
-                });
-                
-                observer.observe(counter);
-            });
-        }
-        
-        // Initialize animations
-        document.addEventListener('DOMContentLoaded', function() {
-            animateCounter();
-        });
-        
-        // Smooth scroll for navigation
-        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-            anchor.addEventListener('click', function (e) {
-                e.preventDefault();
-                const target = document.querySelector(this.getAttribute('href'));
-                if (target) {
-                    target.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'start'
-                    });
-                }
-            });
-        });
-    </script>
+</header>
+<main>
+    <section id="features" class="section"><div class="container"><div class="text-center mb-5"><h2 class="section-title">كل ما تحتاجه في سير عمل واحد</h2><p class="section-subtitle mx-auto">صممنا التجربة لتبدأ بسرعة، وتبقى بياناتك مرتبة عندما يحين وقت المراجعة أو الإقرار.</p></div><div class="row g-4"><div class="col-md-4"><div class="feature"><i class="fas fa-file-invoice-dollar"></i><h3>فواتير ومصروفات</h3><p>تابع الدخل والمصروفات والمدفوعات مع عملة شركتك وتقارير قابلة للمراجعة.</p></div></div><div class="col-md-4"><div class="feature"><i class="fas fa-scale-balanced"></i><h3>جاهز للضريبة</h3><p>ابدأ بتعريفات 1040 و1120 وUStVA واربط الحقول بمصادرها المحاسبية.</p></div></div><div class="col-md-4"><div class="feature"><i class="fas fa-users-gear"></i><h3>فريق متعدد اللغات</h3><p>اختر العربية أو الإنجليزية أو الألمانية لكل مستخدم، مع إعداد الدولة والعملة من البداية.</p></div></div></div></div></section>
+    <section class="section pt-0"><div class="container"><div class="market"><div class="row align-items-center g-4"><div class="col-lg-7"><h2 class="section-title text-white">ابدأ بالسوق الذي تعمل فيه.</h2><p>للشركة الأمريكية إعدادات بالدولار ونماذج دخل الشركات والأفراد. وللشركة الألمانية إعدادات باليورو وتدفق Umsatzsteuer-Voranmeldung. البنية قابلة للتوسع حسب الولاية والكيان.</p></div><div class="col-lg-5 text-lg-end"><span class="market-chip">United States · USD</span><span class="market-chip">Germany · EUR</span><span class="market-chip">English · Deutsch · العربية</span></div></div></div></div></section>
+</main>
+<footer><div class="container d-flex flex-wrap justify-content-between gap-2"><span>© {{ date('Y') }} SmartBooks</span><span>محاسبة عملية للشركات التي تريد أن تنمو</span></div></footer>
 </body>
 </html>
