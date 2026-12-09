@@ -8,7 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('tax_facts', function (Blueprint $table): void {
+        if (! Schema::hasTable('tax_facts')) {
+            Schema::create('tax_facts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('company_id')->constrained('companies')->cascadeOnDelete();
             $table->foreignId('tax_profile_id')->nullable()->constrained('tax_profiles')->nullOnDelete();
@@ -26,9 +27,11 @@ return new class extends Migration
 
             $table->index(['company_id', 'fact_key', 'period_start', 'period_end']);
             $table->index(['tax_profile_id', 'fact_key']);
-        });
+            });
+        }
 
-        Schema::create('tax_return_runs', function (Blueprint $table): void {
+        if (! Schema::hasTable('tax_return_runs')) {
+            Schema::create('tax_return_runs', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('company_id')->constrained('companies')->cascadeOnDelete();
             $table->foreignId('tax_profile_id')->nullable()->constrained('tax_profiles')->nullOnDelete();
@@ -50,10 +53,12 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['company_id', 'status', 'period_end']);
-            $table->index(['tax_form_definition_id', 'period_start', 'period_end']);
-        });
+            $table->index(['tax_form_definition_id', 'period_start', 'period_end'], 'tax_runs_form_period_idx');
+            });
+        }
 
-        Schema::create('tax_return_values', function (Blueprint $table): void {
+        if (! Schema::hasTable('tax_return_values')) {
+            Schema::create('tax_return_values', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tax_return_run_id')->constrained('tax_return_runs')->cascadeOnDelete();
             $table->foreignId('tax_form_field_id')->constrained('tax_form_fields')->restrictOnDelete();
@@ -71,9 +76,11 @@ return new class extends Migration
 
             $table->unique(['tax_return_run_id', 'tax_form_field_id']);
             $table->index(['tax_form_field_id', 'reported_numeric_value']);
-        });
+            });
+        }
 
-        Schema::create('tax_validations', function (Blueprint $table): void {
+        if (! Schema::hasTable('tax_validations')) {
+            Schema::create('tax_validations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tax_return_run_id')->constrained('tax_return_runs')->cascadeOnDelete();
             $table->string('rule_code', 160);
@@ -85,7 +92,8 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['tax_return_run_id', 'severity', 'status']);
-        });
+            });
+        }
     }
 
     public function down(): void
