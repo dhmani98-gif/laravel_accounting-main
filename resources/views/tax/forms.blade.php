@@ -19,7 +19,7 @@
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
-                            <thead><tr><th>Code</th><th>{{ __('messages.jurisdiction') }}</th><th>{{ __('messages.tax_year') }}</th><th>{{ __('messages.period') }}</th><th>Status</th></tr></thead>
+                            <thead><tr><th>{{ __('workspace.code') }}</th><th>{{ __('messages.jurisdiction') }}</th><th>{{ __('messages.tax_year') }}</th><th>{{ __('messages.period') }}</th><th>{{ __('workspace.status') }}</th></tr></thead>
                             <tbody>
                             @forelse ($definitions as $definition)
                                 <tr>
@@ -30,7 +30,7 @@
                                     <td><span class="badge bg-success">{{ $definition->status }}</span></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="text-center py-4">لا توجد نماذج مفعلة بعد. شغّل seeder النماذج الضريبية.</td></tr>
+                                <tr><td colspan="5" class="text-center py-4">{{ __('workspace.no_forms') }}</td></tr>
                             @endforelse
                             </tbody>
                         </table>
@@ -68,7 +68,7 @@
                     </div>
                 @endforeach
             </div>
-            <div class="alert alert-info mt-3 mb-0">تفعيل الدفع الفعلي يحتاج إضافة مفاتيح البوابة في Wasmer Environment Variables، ثم إعداد webhook والتحقق من التوقيع.</div>
+            <div class="alert alert-info mt-3 mb-0">{{ __('workspace.payment_environment_help') }}</div>
         </div>
     </div>
 </div>
