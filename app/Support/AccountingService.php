@@ -12,6 +12,7 @@ use App\Models\Supplier;
 use App\Models\TaxSetting;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 use RuntimeException;
 
@@ -20,6 +21,7 @@ class AccountingService
     public function __construct(
         private readonly DocumentNumberGenerator $documentNumberGenerator,
         private readonly ChartOfAccountsSynchronizer $chartOfAccountsSynchronizer,
+        private readonly AuditLogger $auditLogger,
     ) {
     }
 
@@ -174,23 +176,54 @@ class AccountingService
             $totalDebit += $taxAmount;
         }
 
-        // 3. Credit Side: Settlement Account (Bank/Cash or Supplier)
-        // We use the calculated totalDebit to ensure the entry is always balanced
-        if ($totalDebit > 0) {
-            // استخدام حساب المورد الفرعي (2101-S*) إذا كان هناك مورد ولم يتم الدفع نقداً
-            if ($purchase->supplier && ! $purchase->paymentAccount) {
-                $creditAccount = $purchase->supplier->account;
-            } else {
-                $creditAccount = $this->settlementAccountForPurchase($purchase);
-            }
-            
+        // 3. Credit Side: split a partially paid purchase between settlement
+        // and the supplier payable account. The debit side is the purchase
+        // total (net plus input VAT), while the credits must reflect the
+        // amount already paid and the remaining balance due.
+        $purchaseTotal = $this->normalizeAmount((float) $purchase->total);
+        $paidAmount = $this->normalizeAmount(min(max((float) $purchase->paid_amount, 0), $purchaseTotal));
+        $balanceDue = $this->normalizeAmount(max($purchaseTotal - $paidAmount, 0));
+
+        if ($paidAmount > 0) {
             $this->pushLine(
                 $lines,
-                $creditAccount,
-                'إثبات استحقاق/سداد طلب الشراء ' . $purchase->purchase_number,
+                $this->settlementAccountForPurchase($purchase),
+                'إثبات سداد طلب الشراء ' . $purchase->purchase_number,
                 0,
-                $totalDebit,
+                $paidAmount,
             );
+        }
+
+        if ($balanceDue > 0 && $purchase->supplier) {
+            $this->pushLine(
+                $lines,
+                $purchase->supplier->account,
+                'إثبات رصيد المورد لطلب الشراء ' . $purchase->purchase_number,
+                0,
+                $balanceDue,
+            );
+        } elseif ($balanceDue > 0) {
+            $this->pushLine(
+                $lines,
+                $this->settlementAccountForPurchase($purchase),
+                'إثبات استحقاق طلب الشراء ' . $purchase->purchase_number,
+                0,
+                $balanceDue,
+            );
+        }
+
+        // Keep the journal balanced even when legacy data has a total that
+        // differs from the sum of its item lines.
+        $creditedTotal = $this->normalizeAmount($paidAmount + $balanceDue);
+        if ($totalDebit !== $creditedTotal) {
+            $difference = $this->normalizeAmount($totalDebit - $creditedTotal);
+            $target = $balanceDue > 0 && $purchase->supplier
+                ? $purchase->supplier->account
+                : $this->settlementAccountForPurchase($purchase);
+
+            if ($difference > 0) {
+                $this->pushLine($lines, $target, 'تسوية فرق قيد طلب الشراء ' . $purchase->purchase_number, 0, $difference);
+            }
         }
 
         return $this->syncJournalEntry(
@@ -308,6 +341,7 @@ class AccountingService
             'created_by' => $user->id,
             'posted_by' => $user->id,
             'posted_at' => now(),
+            'locked_at' => now(),
         ]);
         $entry->save();
 
@@ -325,17 +359,105 @@ class AccountingService
         return $entry->fresh(['lines.account']);
     }
 
-    public function deleteAutomaticEntriesForSource(Model $source): void
+    public function deleteAutomaticEntriesForSource(Model $source, ?User $user = null): void
     {
         $entries = JournalEntry::with('lines.account')
             ->where('source_type', $source::class)
             ->where('source_id', $source->getKey())
+            ->where('status', 'posted')
             ->get();
 
         foreach ($entries as $entry) {
-            $this->reverseEntryBalances($entry);
-            $entry->delete();
+            $this->createReversalEntry(
+                entry: $entry,
+                user: $user ?? User::query()->findOrFail($entry->posted_by ?? $entry->created_by),
+                reason: 'إلغاء المصدر المرتبط بالقيد',
+            );
         }
+    }
+
+    public function createReversalEntry(
+        JournalEntry $entry,
+        User $user,
+        string $reason,
+        ?string $replacementReference = null,
+    ): JournalEntry {
+        return DB::transaction(function () use ($entry, $user, $reason, $replacementReference): JournalEntry {
+            // Use the persisted balance rather than a cached account relation.
+            $entry->load('lines.account');
+
+            if ($entry->status === 'reversed') {
+                return $entry->reversal()->latest('id')->firstOrFail();
+            }
+
+            if ($entry->status !== 'posted') {
+                throw new RuntimeException('لا يمكن عكس قيد غير مرحّل.');
+            }
+
+            $before = $entry->getAttributes();
+            $reversalLines = collect();
+
+            foreach ($entry->lines as $line) {
+                $reversalLines->push([
+                    'account' => $line->account,
+                    'description' => 'عكس: ' . ($line->description ?: $reason),
+                    'debit' => (float) $line->credit,
+                    'credit' => (float) $line->debit,
+                ]);
+            }
+
+            $totals = $this->validateBalancedLines($reversalLines);
+            $reversal = new JournalEntry();
+            $reversal->fill([
+                'entry_number' => $this->documentNumberGenerator->nextJournalEntryNumber((int) $entry->company_id),
+                'entry_date' => now()->toDateString(),
+                'description' => 'قيد عكس للقيد ' . $entry->entry_number . ': ' . $reason,
+                'reference' => $replacementReference ?: $entry->reference,
+                'source_type' => self::class,
+                'source_id' => $entry->id,
+                'entry_type' => 'reversal',
+                'entry_origin' => 'reversal',
+                'status' => 'posted',
+                'total_debit' => $totals['debit'],
+                'total_credit' => $totals['credit'],
+                'company_id' => $entry->company_id,
+                'created_by' => $user->id,
+                'posted_by' => $user->id,
+                'posted_at' => now(),
+                'locked_at' => now(),
+                'reversal_of_id' => $entry->id,
+            ]);
+            $reversal->save();
+
+            foreach ($reversalLines as $line) {
+                $line['account']->refresh();
+                $reversal->lines()->create([
+                    'account_id' => $line['account']->id,
+                    'description' => $line['description'],
+                    'debit' => $line['debit'],
+                    'credit' => $line['credit'],
+                ]);
+                $line['account']->updateBalance($line['debit'], $line['credit']);
+            }
+
+            $entry->fill([
+                'status' => 'reversed',
+                'reversed_by' => $user->id,
+                'reversed_at' => now(),
+            ]);
+            $entry->save();
+
+            $this->auditLogger->record('journal.reversed', $entry, $before, $entry->fresh()->getAttributes(), [
+                'reversal_entry_id' => $reversal->id,
+                'reason' => $reason,
+            ]);
+            $this->auditLogger->record('journal.reversal_created', $reversal, null, $reversal->getAttributes(), [
+                'reversal_of_id' => $entry->id,
+                'reason' => $reason,
+            ]);
+
+            return $reversal->fresh(['lines.account', 'reversalOf']);
+        });
     }
 
     public function nextJournalEntryNumber(int $companyId): string
@@ -386,24 +508,16 @@ class AccountingService
         $entry = JournalEntry::with('lines.account')
             ->where('source_type', $source::class)
             ->where('source_id', $source->getKey())
+            ->where('status', 'posted')
+            ->latest('id')
             ->first();
 
         if ($entry) {
-            $this->reverseEntryBalances($entry);
-            $entry->lines()->delete();
-
-            return $this->persistEntry(
+            $this->createReversalEntry(
                 entry: $entry,
-                companyId: $companyId,
                 user: $user,
-                sourceType: $source::class,
-                sourceId: (int) $source->getKey(),
-                entryType: $entryType,
-                description: $description,
-                reference: $reference,
-                entryDate: $entryDate,
-                lines: $lines,
-                isNew: false,
+                reason: 'إعادة مزامنة القيد الآلي',
+                replacementReference: $reference,
             );
         }
 
@@ -457,11 +571,13 @@ class AccountingService
             'created_by' => $isNew ? $user->id : $entry->created_by,
             'posted_by' => $user->id,
             'posted_at' => now(),
+            'locked_at' => now(),
         ]);
 
         $entry->save();
 
         foreach ($lines as $line) {
+            $line['account']->refresh();
             $entry->lines()->create([
                 'account_id' => $line['account']->id,
                 'description' => $line['description'] ?? null,
@@ -473,15 +589,6 @@ class AccountingService
         }
 
         return $entry->fresh(['lines.account']);
-    }
-
-    private function reverseEntryBalances(JournalEntry $entry): void
-    {
-        foreach ($entry->lines as $line) {
-            if ($line->account) {
-                $line->account->updateBalance((float) $line->credit, (float) $line->debit);
-            }
-        }
     }
 
     private function validateBalancedLines(Collection $lines): array

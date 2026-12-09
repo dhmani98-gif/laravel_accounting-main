@@ -236,7 +236,7 @@ class InvoiceCrudTest extends TestCase
         ]);
     }
 
-    public function test_destroy_sent_invoice_restores_stock_and_deletes_journal_entry(): void
+    public function test_destroy_sent_invoice_restores_stock_and_reverses_journal_entry(): void
     {
         [$company, $user, $customer, $product] = $this->invoiceContext('destroy-sent-invoice@example.com');
 
@@ -266,9 +266,15 @@ class InvoiceCrudTest extends TestCase
         $this->assertDatabaseMissing('invoices', [
             'id' => $invoice->id,
         ]);
-        $this->assertDatabaseMissing('journal_entries', [
+        $this->assertDatabaseHas('journal_entries', [
             'source_type' => Invoice::class,
             'source_id' => $invoice->id,
+            'status' => 'reversed',
+        ]);
+        $this->assertDatabaseHas('journal_entries', [
+            'entry_type' => 'reversal',
+            'reversal_of_id' => $invoice->id,
+            'status' => 'posted',
         ]);
     }
 

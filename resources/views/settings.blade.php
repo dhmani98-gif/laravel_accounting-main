@@ -110,7 +110,7 @@
                                             @endif
                                         </select>
                                     </div>
-                                    <div class="col-md-6"><label class="form-label">العملة</label><input type="text" name="currency" class="form-control" value="{{ old('currency', $selectedCountryConfig['currency'] ?? $company->currency) }}" data-currency-input readonly></div>
+                                    <div class="col-md-6"><label class="form-label">العملة</label><select name="currency" class="form-select" data-currency-input>@foreach (config('payment.currencies', []) as $currencyCode => $currencyConfig)<option value="{{ $currencyCode }}" {{ old('currency', $selectedCountryConfig['currency'] ?? $company->currency) === $currencyCode ? 'selected' : '' }}>{{ $currencyCode }} — {{ $currencyConfig['name'] }}</option>@endforeach</select></div>
                                 </div>
                                 <div class="mt-3"><button type="submit" class="btn btn-primary">حفظ التغييرات</button></div>
                             </form>

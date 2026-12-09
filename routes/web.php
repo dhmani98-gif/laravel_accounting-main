@@ -3,8 +3,12 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AccountingPageController;
+use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ProductReportController;
 use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\TaxFormController;
+use App\Http\Controllers\LocalizationController;
 
 // Authentication Routes
 Route::get('/', [AuthController::class, 'showLanding'])->name('landing');
@@ -24,6 +28,9 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'password.change', 'company']);
 
 Route::middleware(['auth', 'password.change', 'company'])->group(function () {
+    Route::post('/preferences/language', [LocalizationController::class, 'update'])->name('preferences.language.update');
+    Route::get('/tax-center', [TaxFormController::class, 'page'])->name('tax.center')->middleware('permission:view_reports');
+
     Route::middleware('permission:manage_invoices')->group(function () {
         Route::get('/invoices', [AccountingPageController::class, 'invoices'])->name('invoices');
         Route::get('/invoices/create', [AccountingPageController::class, 'invoiceCreate'])->name('invoices.create');
@@ -98,9 +105,9 @@ Route::middleware(['auth', 'password.change', 'company'])->group(function () {
     });
 
     Route::middleware('permission:view_reports')->group(function () {
-        Route::get('/reports', [AccountingPageController::class, 'reports'])->name('reports');
-        Route::get('/reports/operations-activity', [AccountingPageController::class, 'operationsActivityReport'])->name('reports.operations_activity');
-        Route::get('/reports/view/{report}', [AccountingPageController::class, 'reportShow'])->name('reports.show');
+        Route::get('/reports', [ReportsController::class, 'reports'])->name('reports');
+        Route::get('/reports/operations-activity', [ReportsController::class, 'operationsActivityReport'])->name('reports.operations_activity');
+        Route::get('/reports/view/{report}', [ReportsController::class, 'reportShow'])->name('reports.show');
         Route::get('/reports/inventory', [AccountingPageController::class, 'inventoryReport'])->name('reports.inventory');
         Route::get('/reports/financial', [AccountingPageController::class, 'financialReport'])->name('reports.financial');
     });
