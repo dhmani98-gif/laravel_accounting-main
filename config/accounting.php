@@ -235,7 +235,7 @@ return [
     */
     'localization' => [
         'supported_locales' => ['en', 'de', 'ar'],
-        'default_locale' => 'en',
+        'default_locale' => 'ar',
         'rtl_locales' => ['ar'],
         'date_formats' => [
             'en' => 'M d, Y',
