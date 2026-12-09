@@ -8,7 +8,8 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('tax_form_definitions', function (Blueprint $table): void {
+        if (! Schema::hasTable('tax_form_definitions')) {
+            Schema::create('tax_form_definitions', function (Blueprint $table): void {
             $table->id();
             $table->string('code', 80);
             $table->string('name', 255);
@@ -27,9 +28,11 @@ return new class extends Migration
 
             $table->unique(['code', 'tax_year', 'version']);
             $table->index(['jurisdiction', 'tax_year', 'status']);
-        });
+            });
+        }
 
-        Schema::create('tax_form_fields', function (Blueprint $table): void {
+        if (! Schema::hasTable('tax_form_fields')) {
+            Schema::create('tax_form_fields', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tax_form_definition_id')->constrained('tax_form_definitions')->cascadeOnDelete();
             $table->string('field_key', 160);
@@ -50,9 +53,11 @@ return new class extends Migration
 
             $table->unique(['tax_form_definition_id', 'field_key']);
             $table->index(['form_line', 'data_type']);
-        });
+            });
+        }
 
-        Schema::create('tax_form_field_account_mappings', function (Blueprint $table): void {
+        if (! Schema::hasTable('tax_form_field_account_mappings')) {
+            Schema::create('tax_form_field_account_mappings', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('tax_form_field_id')->constrained('tax_form_fields')->cascadeOnDelete();
             $table->foreignId('company_id')->nullable()->constrained('companies')->cascadeOnDelete();
@@ -68,7 +73,8 @@ return new class extends Migration
             $table->index(['tax_form_field_id', 'company_id']);
             $table->index(['account_id', 'tax_tag']);
             $table->unique(['tax_form_field_id', 'company_id', 'account_id', 'tax_tag'], 'tax_field_account_scope_unique');
-        });
+            });
+        }
     }
 
     public function down(): void
