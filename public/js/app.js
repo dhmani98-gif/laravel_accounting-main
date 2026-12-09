@@ -1,6 +1,7 @@
 function toggleSidebar(forceState) {
     const sidebar = document.getElementById('sidebar');
     const overlay = document.getElementById('sidebarOverlay');
+    const toggleButton = document.querySelector('.sidebar-toggle');
 
     if (!sidebar) {
         return;
@@ -8,6 +9,10 @@ function toggleSidebar(forceState) {
 
     if (window.innerWidth > 991) {
         sidebar.classList.remove('active');
+
+        if (toggleButton) {
+            toggleButton.setAttribute('aria-expanded', 'false');
+        }
 
         if (overlay) {
             overlay.classList.remove('active');
@@ -22,6 +27,10 @@ function toggleSidebar(forceState) {
         : !sidebar.classList.contains('active');
 
     sidebar.classList.toggle('active', shouldOpen);
+
+    if (toggleButton) {
+        toggleButton.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    }
 
     if (overlay) {
         overlay.classList.toggle('active', shouldOpen);
