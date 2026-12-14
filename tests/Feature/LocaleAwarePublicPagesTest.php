@@ -30,4 +30,14 @@ class LocaleAwarePublicPagesTest extends TestCase
             ->assertDontSee('Financial overview')
             ->assertDontSee('Tax-ready records');
     }
+
+    public function test_landing_page_explains_the_two_market_ready_setups(): void
+    {
+        $response = $this->withSession(['locale' => 'en'])->get('/');
+
+        $response->assertOk()
+            ->assertSee('US tax-ready setup')
+            ->assertSee('German tax-ready setup')
+            ->assertSee('market-card');
+    }
 }

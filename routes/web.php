@@ -112,12 +112,20 @@ Route::middleware(['auth', 'password.change', 'company'])->group(function () {
         Route::get('/reports/financial', [AccountingPageController::class, 'financialReport'])->name('reports.financial');
     });
 
-    Route::middleware(['auth', 'company'])->prefix('{locale?}')->group(function () {
+    Route::middleware(['auth', 'company'])->group(function () {
         Route::get('/reports/product-tracking', [ProductReportController::class, 'productTrackingReport'])->name('reports.product-tracking');
         Route::get('/reports/product-performance', [ProductReportController::class, 'productPerformanceReport'])->name('reports.product-performance');
         Route::get('/reports/product-performance/print', [ProductReportController::class, 'productPerformancePrint'])->name('reports.product-performance.print');
         Route::get('/reports/product-movements', [ProductReportController::class, 'productMovementsReport'])->name('reports.product-movements');
         Route::get('/reports/product-movements/print', [ProductReportController::class, 'productMovementsPrint'])->name('reports.product-movements.print');
+    });
+
+    Route::middleware(['auth', 'company'])->prefix('{locale}')->where(['locale' => 'ar|en|de'])->group(function () {
+        Route::get('/reports/product-tracking', [ProductReportController::class, 'productTrackingReport'])->name('reports.localized.product-tracking');
+        Route::get('/reports/product-performance', [ProductReportController::class, 'productPerformanceReport'])->name('reports.localized.product-performance');
+        Route::get('/reports/product-performance/print', [ProductReportController::class, 'productPerformancePrint'])->name('reports.localized.product-performance.print');
+        Route::get('/reports/product-movements', [ProductReportController::class, 'productMovementsReport'])->name('reports.localized.product-movements');
+        Route::get('/reports/product-movements/print', [ProductReportController::class, 'productMovementsPrint'])->name('reports.localized.product-movements.print');
     });
 
     Route::middleware('permission:manage_employees')->group(function () {
