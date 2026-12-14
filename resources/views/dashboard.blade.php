@@ -89,7 +89,7 @@
                         <div>
                             <strong>{{ $invoice->invoice_number }}</strong>
                             <br>
-                            <small class="text-muted">{{ $invoice->customer?->name ?? '{{ __('workspace.customer_unknown') }}' }} • {{ optional($invoice->invoice_date)->format('Y-m-d') }}</small>
+                            <small class="text-muted">{{ $invoice->customer?->name ?? __('workspace.customer_unknown') }} • {{ optional($invoice->invoice_date)->format('Y-m-d') }}</small>
                         </div>
                         <div class="text-start">
                             <strong>{{ number_format($invoice->total, 2) }} {{ $invoice->currency ?: $company->currency }}</strong>
@@ -112,7 +112,7 @@
                         <div>
                             <strong>{{ $purchase->purchase_number }}</strong>
                             <br>
-                            <small class="text-muted">{{ $purchase->supplier?->name ?? '{{ __('workspace.supplier_unknown') }}' }} • {{ optional($purchase->purchase_date)->format('Y-m-d') }}</small>
+                            <small class="text-muted">{{ $purchase->supplier?->name ?? __('workspace.supplier_unknown') }} • {{ optional($purchase->purchase_date)->format('Y-m-d') }}</small>
                         </div>
                         <div class="text-start">
                             <strong>{{ number_format($purchase->total, 2) }} {{ $purchase->currency ?: $company->currency }}</strong>
