@@ -95,6 +95,15 @@ class TaxMappingService
             $rawValue = '0';
             $fieldFacts = [];
 
+            if ((bool) $field->is_required && $fieldMappings->isEmpty()) {
+                $result['validations'][] = [
+                    'rule_code' => 'required_mapping_missing',
+                    'severity' => 'error',
+                    'field_key' => $field->field_key,
+                    'message' => 'A required tax field has no account mapping and cannot be calculated reliably.',
+                ];
+            }
+
             foreach ($fieldMappings as $mapping) {
                 $mappingLines = $lines->where('account_id', (int) $mapping->account_id);
                 $amount = $this->amountForMapping($mappingLines, $mapping);

@@ -1,6 +1,6 @@
 # Laravel Accounting System
 
-A comprehensive accounting system migrated from Flask to Laravel, designed for small and medium businesses with multi-company support, multi-currency capabilities, and tax compliance for various countries.
+A Laravel accounting application for small and medium businesses with multi-company and multi-currency workflows. Jurisdiction-specific tax compliance and production readiness require separate verification and are not implied by the available features.
 
 ## Features
 
@@ -27,9 +27,15 @@ A comprehensive accounting system migrated from Flask to Laravel, designed for s
 - **Payslip Generation**: Automatic payslip creation
 
 ### Tax Compliance
-- **VAT Calculation**: Automatic VAT calculation for Saudi Arabia (15%), UAE (5%), Egypt (14%), Jordan (16%)
-- **Tax Reports**: Generate tax returns and compliance reports
-- **ZATCA Support**: Saudi Arabian tax authority integration ready
+- **Tax Settings**: Company-level settings with jurisdiction, region, and effective dates.
+- **Tax Preparation Foundation**: Versioned profiles, rules, form fields, account mappings, calculation records, and validation results.
+- **Implementation Priority**: Saudi Arabia (VAT 15% foundation) first, then U.S. federal/state/local taxes by entity and location, then Germany by entity, activity, and period.
+- **Saudi VAT Status**: A 15% default is configured where applicable, but no Saudi return form is activated; existing invoice templates have not been verified for ZATCA compliance, and ZATCA e-invoicing integration is not implemented.
+- **U.S. and Germany Status**: Four source-linked 2026 rule packs with 17 catalog rules have been added as drafts; no U.S. state rates or executable U.S./German returns are activated.
+- **Jurisdiction Review Required**: Formulas, account mappings, rates, and filing requirements must be reviewed and tested for each jurisdiction and tax year.
+- **No Government Filing Connector Yet**: The current API provides an export preview only; it does not generate an official return file or submit a return to ZATCA or another authority.
+
+See [the accounting schema and tax-readiness map](docs/accounting-schema-and-tax-readiness.md), [the Saudi VAT foundation](docs/saudi-vat-foundation.md), and [the U.S. and Germany tax-coverage foundation](docs/us-de-tax-coverage.md) for scope, sources, and remaining work.
 
 ### Reporting
 - **Financial Statements**: Balance Sheet, Income Statement, Cash Flow
@@ -163,7 +169,7 @@ This project is licensed under the MIT License.
 
 ---
 
-**Note**: This is a complete accounting system suitable for production use. Always ensure proper backups and security measures are in place when handling financial data.
+**Note**: This repository contains an accounting application, but a production deployment requires environment-specific security, accounting, tax, backup, and operational review. The presence of a feature does not by itself establish production readiness or legal compliance.
 
 ## InfinityFree Deployment
 

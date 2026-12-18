@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Support\TaxMappingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,6 @@ class TaxFormController extends Controller
     public function page(Request $request)
     {
         $definitions = DB::table('tax_form_definitions')
-            ->whereIn('code', ['DE-UStVA', 'US-1040', 'US-1120'])
             ->where('status', '!=', 'retired')
             ->orderByDesc('tax_year')
             ->orderBy('jurisdiction')
@@ -72,58 +72,158 @@ class TaxFormController extends Controller
         $validated = $request->validate([
             'period_start' => ['required', 'date'],
             'period_end' => ['required', 'date', 'after_or_equal:period_start'],
-            'tax_profile_id' => ['nullable', 'integer'],
+            'tax_profile_id' => ['nullable', 'integer', 'gt:0'],
         ]);
 
         $companyId = $this->companyId($request);
         $definition = DB::table('tax_form_definitions')->where('id', $taxFormDefinitionId)->first();
 
         abort_if(! $definition, 404, 'Tax form definition not found.');
+        abort_unless(
+            in_array($definition->status, ['approved', 'active', 'published'], true),
+            409,
+            'This tax form is not approved for return preparation.'
+        );
 
-        if ($validated['tax_profile_id'] ?? null) {
-            $profileExists = DB::table('tax_profiles')
-                ->where('id', $validated['tax_profile_id'])
+        $companyCountry = strtoupper((string) DB::table('companies')->where('id', $companyId)->value('country_code'));
+        $formCountry = strtoupper(substr((string) $definition->jurisdiction, 0, 2));
+        abort_unless(
+            $companyCountry !== '' && $companyCountry === $formCountry,
+            422,
+            'The tax form jurisdiction does not match the current company.'
+        );
+
+        $periodStart = Carbon::parse($validated['period_start'])->toDateString();
+        $periodEnd = Carbon::parse($validated['period_end'])->toDateString();
+        $this->assertPeriodMatchesDefinition($definition, $periodStart, $periodEnd);
+        $taxProfileId = isset($validated['tax_profile_id']) ? (int) $validated['tax_profile_id'] : null;
+        $requiresConfiguredProfile = in_array($formCountry, ['US', 'DE'], true);
+        abort_if(
+            $requiresConfiguredProfile && $taxProfileId === null,
+            422,
+            'A configured tax profile is required for U.S. and German tax return preparation.'
+        );
+
+        if ($taxProfileId !== null) {
+            $profile = DB::table('tax_profiles')
+                ->where('id', $taxProfileId)
                 ->where('company_id', $companyId)
-                ->exists();
-            abort_unless($profileExists, 422, 'The tax profile does not belong to the current company.');
+                ->first();
+            abort_unless($profile, 422, 'The tax profile does not belong to the current company.');
+            abort_unless(
+                $profile->jurisdiction === $definition->jurisdiction,
+                422,
+                'The tax profile jurisdiction does not match the selected form.'
+            );
+            abort_unless(
+                (int) $profile->tax_year === (int) $definition->tax_year,
+                422,
+                'The tax profile year does not match the selected form.'
+            );
+
+            if ($requiresConfiguredProfile) {
+                $profileSettings = $this->decodeJson($profile->settings ?? null, []);
+                abort_unless(
+                    ($profileSettings['profile_configuration_status'] ?? null) === 'configured',
+                    422,
+                    'Complete the entity, jurisdiction, tax year, and filing-period settings before preparing this return.'
+                );
+            }
         }
 
-        $idempotencyKey = $request->header('Idempotency-Key')
-            ?: sprintf('tax-run:%d:%d:%s:%s', $companyId, $taxFormDefinitionId, $validated['period_start'], $validated['period_end']);
+        $idempotencyKey = trim((string) $request->header('Idempotency-Key', ''));
+        abort_if(mb_strlen($idempotencyKey) > 160, 422, 'The Idempotency-Key header may not exceed 160 characters.');
+        $idempotencyKey = $idempotencyKey !== ''
+            ? $idempotencyKey
+            : sprintf('tax-run:%d:%d:%s:%s', $companyId, $taxFormDefinitionId, $periodStart, $periodEnd);
 
-        $existing = DB::table('tax_return_runs')
-            ->where('company_id', $companyId)
-            ->where('idempotency_key', $idempotencyKey)
-            ->first();
-
-        if ($existing) {
-            return $this->showRun($request, (int) $existing->id);
-        }
-
-        $runId = DB::table('tax_return_runs')->insertGetId([
-            'company_id' => $companyId,
-            'tax_profile_id' => $validated['tax_profile_id'] ?? null,
-            'tax_form_definition_id' => $taxFormDefinitionId,
-            'run_type' => 'original',
-            'status' => 'draft',
-            'period_start' => $validated['period_start'],
-            'period_end' => $validated['period_end'],
-            'idempotency_key' => $idempotencyKey,
-            'prepared_by' => $request->user()->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $calculation = $this->taxMappingService->calculateForm(
+        [$runId, $created] = DB::transaction(function () use (
+            $request,
             $companyId,
             $taxFormDefinitionId,
-            $validated['period_start'],
-            $validated['period_end'],
-            $validated['tax_profile_id'] ?? null,
-        );
-        $this->taxMappingService->persistCalculation($runId, $calculation);
+            $taxProfileId,
+            $periodStart,
+            $periodEnd,
+            $idempotencyKey,
+        ): array {
+            $existing = DB::table('tax_return_runs')
+                ->where('idempotency_key', $idempotencyKey)
+                ->lockForUpdate()
+                ->first();
 
-        return $this->showRun($request, $runId, Response::HTTP_CREATED);
+            if ($existing) {
+                abort_unless((int) $existing->company_id === $companyId, 409, 'This Idempotency-Key has already been used.');
+
+                $existingProfileId = $existing->tax_profile_id === null ? null : (int) $existing->tax_profile_id;
+                abort_unless(
+                    (int) $existing->tax_form_definition_id === $taxFormDefinitionId
+                        && $existingProfileId === $taxProfileId
+                        && $existing->period_start === $periodStart
+                        && $existing->period_end === $periodEnd,
+                    409,
+                    'This Idempotency-Key was already used for a different tax return request.'
+                );
+
+                return [(int) $existing->id, false];
+            }
+
+            $runId = DB::table('tax_return_runs')->insertGetId([
+                'company_id' => $companyId,
+                'tax_profile_id' => $taxProfileId,
+                'tax_form_definition_id' => $taxFormDefinitionId,
+                'run_type' => 'original',
+                'status' => 'draft',
+                'period_start' => $periodStart,
+                'period_end' => $periodEnd,
+                'idempotency_key' => $idempotencyKey,
+                'prepared_by' => $request->user()->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $calculation = $this->taxMappingService->calculateForm(
+                $companyId,
+                $taxFormDefinitionId,
+                $periodStart,
+                $periodEnd,
+                $taxProfileId,
+            );
+            $this->taxMappingService->persistCalculation($runId, $calculation);
+
+            return [(int) $runId, true];
+        });
+
+        return $this->showRun($request, $runId, $created ? Response::HTTP_CREATED : Response::HTTP_OK);
+    }
+
+    private function assertPeriodMatchesDefinition(object $definition, string $periodStart, string $periodEnd): void
+    {
+        $start = Carbon::parse($periodStart);
+        $end = Carbon::parse($periodEnd);
+        $taxYear = (int) $definition->tax_year;
+
+        abort_unless(
+            $start->year === $taxYear && $end->year === $taxYear,
+            422,
+            'The tax return period must fall within the form tax year.'
+        );
+
+        $matchesPeriodType = match (strtolower((string) $definition->period_type)) {
+            'annual', 'year', 'yearly' => $start->format('m-d') === '01-01' && $end->format('m-d') === '12-31',
+            'monthly', 'month' => $start->format('Y-m') === $end->format('Y-m')
+                && $start->day === 1
+                && $end->isLastOfMonth(),
+            'quarter', 'quarterly' => in_array($start->month, [1, 4, 7, 10], true)
+                && $start->day === 1
+                && $end->toDateString() === $start->copy()->addMonths(3)->subDay()->toDateString(),
+            default => false,
+        };
+
+        abort_unless(
+            $matchesPeriodType,
+            422,
+            'The tax return period does not match the form period type.'
+        );
     }
 
     public function showRun(Request $request, int $taxReturnRunId, int $status = Response::HTTP_OK): JsonResponse
@@ -222,7 +322,7 @@ class TaxFormController extends Controller
         $this->assertEditable($run);
 
         $validated = $request->validate([
-            'reported_value' => ['required', 'numeric'],
+            'reported_value' => ['required', 'numeric', 'regex:/^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/'],
             'override_reason' => ['required', 'string', 'min:10', 'max:2000'],
         ]);
 
@@ -375,10 +475,38 @@ class TaxFormController extends Controller
     private function decimalString(mixed $value, int $scale): string
     {
         $string = trim((string) $value);
-        if (! is_numeric($string)) {
+        if (preg_match('/^([+-]?)(\d*)(?:\.(\d*))?$/D', $string, $matches) !== 1
+            || (($matches[2] ?? '') === '' && ($matches[3] ?? '') === '')) {
             throw new InvalidArgumentException('The tax field value must be numeric.');
         }
 
-        return number_format((float) $string, max(0, min(12, $scale)), '.', '');
+        $scale = max(0, min(12, $scale));
+        $integer = ltrim(($matches[2] ?? '') ?: '0', '0') ?: '0';
+        $fraction = $matches[3] ?? '';
+        $digits = $integer . str_pad(substr($fraction, 0, $scale), $scale, '0');
+
+        if (strlen($fraction) > $scale && $fraction[$scale] >= '5') {
+            for ($index = strlen($digits) - 1; $index >= 0; $index--) {
+                if ($digits[$index] !== '9') {
+                    $digits[$index] = chr(ord($digits[$index]) + 1);
+                    break;
+                }
+
+                $digits[$index] = '0';
+                if ($index === 0) {
+                    $digits = '1' . $digits;
+                }
+            }
+        }
+
+        if ($scale === 0) {
+            $formatted = $digits;
+        } else {
+            $digits = str_pad($digits, $scale + 1, '0', STR_PAD_LEFT);
+            $formatted = substr($digits, 0, -$scale) . '.' . substr($digits, -$scale);
+        }
+
+        $isZero = trim(str_replace('.', '', $formatted), '0') === '';
+        return ($matches[1] === '-' && ! $isZero ? '-' : '') . $formatted;
     }
 }

@@ -12,6 +12,9 @@
         <a class="btn btn-outline-primary" href="{{ route('api.tax.forms.index') }}"><i class="fas fa-code me-1"></i>{{ __('messages.open_api') }}</a>
     </div>
 
+    <div class="alert alert-info" role="note"><i class="fas fa-circle-info me-1" aria-hidden="true"></i>{{ __('tax.center_notice') }}</div>
+    <div class="alert alert-warning" role="note"><i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>{{ __('tax.saudi_vat_first_phase') }}</div>
+
     <div class="row g-4 mb-4">
         <div class="col-lg-8">
             <div class="list-card h-100">
@@ -27,7 +30,16 @@
                                     <td>{{ $definition->jurisdiction }}</td>
                                     <td>{{ $definition->tax_year }}</td>
                                     <td>{{ $definition->period_type }}</td>
-                                    <td><span class="badge bg-success">{{ $definition->status }}</span></td>
+                                    @php
+                                        $statusClass = match ($definition->status) {
+                                            'active', 'approved', 'published' => 'success',
+                                            'draft' => 'warning',
+                                            'retired' => 'secondary',
+                                            default => 'secondary',
+                                        };
+                                        $statusLabel = __('tax.status.' . $definition->status);
+                                    @endphp
+                                    <td><span class="badge bg-{{ $statusClass }}">{{ $statusLabel === 'tax.status.' . $definition->status ? $definition->status : $statusLabel }}</span></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5" class="text-center py-4">{{ __('workspace.no_forms') }}</td></tr>

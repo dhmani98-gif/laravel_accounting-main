@@ -258,7 +258,7 @@ class AccountingArchitectureTest extends TestCase
         $lines = $entry->lines->keyBy('account.code');
 
         $this->assertSame(100.0, (float) $lines['1106-P' . $product->id]->debit);
-        $this->assertSame(15.0, (float) $lines['2105']->debit);
+        $this->assertSame(15.0, (float) $lines['1107']->debit);
         $this->assertSame(30.0, (float) $lines['110201']->credit);
         $this->assertSame(85.0, (float) $lines['2101-S' . $supplier->id]->credit);
     }

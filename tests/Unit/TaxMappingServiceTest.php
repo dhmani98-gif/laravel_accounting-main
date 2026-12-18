@@ -220,4 +220,51 @@ class TaxMappingServiceTest extends TestCase
         $this->assertDatabaseHas('tax_facts', ['company_id' => $companyId, 'fact_key' => 'de.vat.base']);
         $this->assertDatabaseHas('tax_validations', ['tax_return_run_id' => $runId, 'rule_code' => 'required_non_zero']);
     }
+
+    public function test_required_field_without_account_mapping_is_blocked_instead_of_silently_zeroed(): void
+    {
+        $companyId = DB::table('companies')->insertGetId([
+            'name' => 'Unmapped Tax Field Company',
+            'country_code' => 'SA',
+            'currency' => 'SAR',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $definitionId = DB::table('tax_form_definitions')->insertGetId([
+            'code' => 'SA-UNMAPPED-TEST',
+            'name' => 'Unmapped Saudi test return',
+            'jurisdiction' => 'SA',
+            'tax_year' => 2026,
+            'period_type' => 'quarter',
+            'version' => '1.0',
+            'status' => 'approved',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tax_form_fields')->insert([
+            'tax_form_definition_id' => $definitionId,
+            'field_key' => 'standard_rated_sales',
+            'form_line' => 'test-line',
+            'label' => 'Standard rated sales',
+            'data_type' => 'decimal',
+            'scale' => 2,
+            'rounding_policy' => 'half_up',
+            'sign_policy' => 'normal',
+            'zero_policy' => 'emit_zero',
+            'is_required' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $calculation = app(TaxMappingService::class)->calculateForm(
+            $companyId,
+            $definitionId,
+            '2026-01-01',
+            '2026-03-31'
+        );
+
+        $this->assertSame('0.00', $calculation['fields']['standard_rated_sales']['reported_value']);
+        $this->assertSame('required_mapping_missing', $calculation['validations'][0]['rule_code']);
+        $this->assertSame('error', $calculation['validations'][0]['severity']);
+    }
 }

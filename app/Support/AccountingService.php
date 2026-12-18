@@ -636,18 +636,18 @@ class AccountingService
 
     private function inputVatAccount(int $companyId): Account
     {
-        $configuredAccount = $this->configuredTaxAccount($companyId, ['input_vat', 'vat_input']);
+        $configuredAccount = $this->configuredTaxAccount($companyId, ['input_vat', 'vat_input'], 'asset');
 
         if ($configuredAccount) {
             return $configuredAccount;
         }
 
-        return $this->resolveConceptAccount($companyId, '2105', 'ضريبة القيمة المضافة المستحقة', 'liability', '21', ['ضريبة القيمة المضافة المستحقة', 'ضريبة المدخلات', 'Input VAT', 'VAT Payable']);
+        return $this->resolveConceptAccount($companyId, '1107', 'ضريبة مدخلات قيد التحقق', 'asset', '11', ['ضريبة المدخلات قيد التحقق', 'ضريبة المدخلات', 'Input VAT Pending Review', 'Input VAT Recoverable']);
     }
 
     private function outputVatAccount(int $companyId): Account
     {
-        $configuredAccount = $this->configuredTaxAccount($companyId, ['output_vat', 'vat']);
+        $configuredAccount = $this->configuredTaxAccount($companyId, ['output_vat', 'vat'], 'liability');
 
         if ($configuredAccount) {
             return $configuredAccount;
@@ -656,7 +656,7 @@ class AccountingService
         return $this->resolveConceptAccount($companyId, '2105', 'ضريبة القيمة المضافة المستحقة', 'liability', '21', ['ضريبة المخرجات', 'ضريبة القيمة المضافة المستحقة', 'Output VAT', 'VAT Payable']);
     }
 
-    private function configuredTaxAccount(int $companyId, array $taxTypes): ?Account
+    private function configuredTaxAccount(int $companyId, array $taxTypes, string $expectedAccountType): ?Account
     {
         $setting = TaxSetting::with('account')
             ->where('company_id', $companyId)
@@ -665,7 +665,7 @@ class AccountingService
             ->orderByDesc('is_default')
             ->first();
 
-        if (! $setting?->account) {
+        if (! $setting?->account || $setting->account->account_type !== $expectedAccountType) {
             return null;
         }
 

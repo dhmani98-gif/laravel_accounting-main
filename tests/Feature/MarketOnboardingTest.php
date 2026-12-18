@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class MarketOnboardingTest extends TestCase
@@ -44,6 +45,14 @@ class MarketOnboardingTest extends TestCase
         $response->assertRedirect('/dashboard');
         $this->assertDatabaseHas('companies', ['country_code' => 'DE', 'currency' => 'EUR']);
         $this->assertDatabaseHas('users', ['email' => 'germany-market@example.test', 'language' => 'de']);
-        $this->assertDatabaseHas('tax_profiles', ['jurisdiction' => 'DE', 'currency' => 'EUR', 'filing_frequency' => 'monthly']);
+        $this->assertDatabaseHas('tax_profiles', [
+            'jurisdiction' => 'DE',
+            'currency' => 'EUR',
+            'entity_type' => 'unclassified',
+            'filing_frequency' => 'undetermined',
+        ]);
+        $profile = DB::table('tax_profiles')->where('jurisdiction', 'DE')->first();
+        $this->assertSame('incomplete', json_decode($profile->settings, true)['profile_configuration_status']);
+        $this->assertDatabaseMissing('tax_settings', ['company_id' => $profile->company_id]);
     }
 }

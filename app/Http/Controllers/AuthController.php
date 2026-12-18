@@ -74,7 +74,14 @@ class AuthController extends Controller
             'accounting_basis' => 'accrual',
             'currency' => $taxConfig['currency'],
             'registrations' => json_encode(['country_code' => $validated['country_code']], JSON_UNESCAPED_UNICODE),
-            'settings' => json_encode(['market' => $taxConfig['market']], JSON_UNESCAPED_UNICODE),
+            'settings' => json_encode([
+                'market' => $taxConfig['market'],
+                'profile_configuration_status' => ($taxConfig['profile_requires_setup'] ?? false) ? 'incomplete' : 'configured',
+                'entity_type_confirmed' => ! ($taxConfig['profile_requires_setup'] ?? false),
+                'filing_frequency_confirmed' => ! ($taxConfig['profile_requires_setup'] ?? false),
+                'tax_year_is_placeholder' => (bool) ($taxConfig['profile_requires_setup'] ?? false),
+                'jurisdiction_scope_required' => $validated['country_code'] === 'US' ? 'state_and_local' : ($validated['country_code'] === 'DE' ? 'municipality' : null),
+            ], JSON_UNESCAPED_UNICODE),
             'is_active' => true,
             'created_at' => now(),
             'updated_at' => now(),
@@ -97,9 +104,10 @@ class AuthController extends Controller
         app(ChartOfAccountsSynchronizer::class)->ensureBaseAccounts($company);
 
         if ($taxConfig['vat_rate'] > 0) {
-            $vatAccount = Account::where('code', '2105')->where('company_id', $company->id)->first();
-            TaxSetting::create(['tax_name' => 'VAT', 'tax_name_ar' => 'ضريبة المخرجات', 'tax_type' => 'output_vat', 'country_code' => $validated['country_code'], 'rate' => $taxConfig['vat_rate'], 'is_default' => true, 'account_id' => $vatAccount?->id, 'company_id' => $company->id]);
-            TaxSetting::create(['tax_name' => 'Input VAT', 'tax_name_ar' => 'ضريبة المدخلات', 'tax_type' => 'input_vat', 'country_code' => $validated['country_code'], 'rate' => $taxConfig['vat_rate'], 'is_default' => false, 'account_id' => $vatAccount?->id, 'company_id' => $company->id]);
+            $outputVatAccount = Account::where('code', '2105')->where('company_id', $company->id)->first();
+            $inputVatAccount = Account::where('code', '1107')->where('company_id', $company->id)->first();
+            TaxSetting::create(['tax_name' => 'VAT', 'tax_name_ar' => 'ضريبة المخرجات', 'tax_type' => 'output_vat', 'country_code' => $validated['country_code'], 'rate' => $taxConfig['vat_rate'], 'is_default' => true, 'account_id' => $outputVatAccount?->id, 'company_id' => $company->id]);
+            TaxSetting::create(['tax_name' => 'Input VAT', 'tax_name_ar' => 'ضريبة المدخلات', 'tax_type' => 'input_vat', 'country_code' => $validated['country_code'], 'rate' => $taxConfig['vat_rate'], 'is_default' => false, 'account_id' => $inputVatAccount?->id, 'company_id' => $company->id]);
         }
 
         Auth::login($user);
@@ -141,8 +149,8 @@ class AuthController extends Controller
     private function getTaxConfigs(): array
     {
         return [
-            'US' => ['name' => 'United States', 'name_ar' => 'الولايات المتحدة', 'currency' => 'USD', 'cities' => ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Miami', 'Dallas', 'Seattle', 'San Francisco'], 'vat_rate' => 0.0, 'tax_number_label' => 'EIN', 'tax_number_format' => '/^\d{2}-\d{7}$/', 'fiscal_year_start' => '01-01', 'market' => 'us', 'jurisdiction' => 'US-FED', 'default_entity_type' => 'sole_proprietor', 'filing_frequency' => 'annual', 'tax_label' => 'US tax-ready setup', 'tax_description' => 'ابدأ بتجهيز بيانات 1040 و1120 للمراجعة.'],
-            'DE' => ['name' => 'Germany', 'name_ar' => 'ألمانيا', 'currency' => 'EUR', 'cities' => ['Berlin', 'Hamburg', 'Munich', 'Cologne', 'Frankfurt', 'Stuttgart', 'Düsseldorf'], 'vat_rate' => 19.0, 'tax_number_label' => 'Steuernummer / USt-IdNr.', 'tax_number_format' => '/^[A-Za-z0-9\/-]{5,30}$/', 'fiscal_year_start' => '01-01', 'market' => 'eu', 'jurisdiction' => 'DE', 'default_entity_type' => 'company', 'filing_frequency' => 'monthly', 'tax_label' => 'UStVA-ready setup', 'tax_description' => 'إعداد باليورو لتجميع Umsatzsteuer-Voranmeldung.'],
+            'US' => ['name' => 'United States', 'name_ar' => 'الولايات المتحدة', 'currency' => 'USD', 'cities' => [], 'vat_rate' => 0.0, 'tax_number_label' => 'EIN', 'tax_number_format' => '/^\d{2}-\d{7}$/', 'fiscal_year_start' => '01-01', 'market' => 'us', 'jurisdiction' => 'US-FED', 'default_entity_type' => 'unclassified', 'filing_frequency' => 'undetermined', 'profile_requires_setup' => true, 'tax_label' => 'US tax configuration required', 'tax_description' => 'Federal, state and local requirements depend on entity and operating locations.'],
+            'DE' => ['name' => 'Germany', 'name_ar' => 'ألمانيا', 'currency' => 'EUR', 'cities' => [], 'vat_rate' => 0.0, 'tax_number_label' => 'Steuernummer / USt-IdNr.', 'tax_number_format' => '/^[A-Za-z0-9\/-]{5,30}$/', 'fiscal_year_start' => '01-01', 'market' => 'de', 'jurisdiction' => 'DE', 'default_entity_type' => 'unclassified', 'filing_frequency' => 'undetermined', 'profile_requires_setup' => true, 'tax_label' => 'German tax configuration required', 'tax_description' => 'VAT, entity tax, payroll withholding and local trade tax require company-specific setup.'],
             'SA' => ['name' => 'Saudi Arabia', 'name_ar' => 'المملكة العربية السعودية', 'currency' => 'SAR', 'cities' => ['الرياض', 'جدة', 'مكة المكرمة', 'المدينة المنورة', 'الدمام', 'الخبر', 'الظهران', 'الطائف', 'أبها', 'تبوك'], 'vat_rate' => 15.0, 'tax_number_label' => 'الرقم الضريبي', 'tax_number_format' => '/^\d{15}$/', 'fiscal_year_start' => '01-01', 'market' => 'mena', 'jurisdiction' => 'SA', 'default_entity_type' => 'company', 'filing_frequency' => 'quarterly', 'tax_label' => 'إعداد ضريبة القيمة المضافة', 'tax_description' => 'إعدادات VAT قابلة للتوسع حسب نشاط الشركة.'],
             'AE' => ['name' => 'UAE', 'name_ar' => 'الإمارات العربية المتحدة', 'currency' => 'AED', 'cities' => ['دبي', 'أبوظبي', 'الشارقة', 'عجمان', 'رأس الخيمة', 'الفجيرة', 'أم القيوين', 'العين'], 'vat_rate' => 5.0, 'tax_number_label' => 'TRN', 'tax_number_format' => '/^\d{15}$/', 'fiscal_year_start' => '01-01', 'market' => 'mena', 'jurisdiction' => 'AE', 'default_entity_type' => 'company', 'filing_frequency' => 'quarterly', 'tax_label' => 'UAE VAT-ready setup', 'tax_description' => 'ابدأ ببيانات منظمة لضريبة القيمة المضافة.'],
             'EG' => ['name' => 'Egypt', 'name_ar' => 'مصر', 'currency' => 'EGP', 'cities' => ['القاهرة', 'الجيزة', 'الإسكندرية', 'المنصورة', 'طنطا', 'أسيوط', 'الأقصر', 'أسوان'], 'vat_rate' => 14.0, 'tax_number_label' => 'الرقم الضريبي', 'fiscal_year_start' => '01-01', 'market' => 'mena', 'jurisdiction' => 'EG', 'default_entity_type' => 'company', 'filing_frequency' => 'quarterly', 'tax_label' => 'إعداد ضريبي', 'tax_description' => 'إعدادات ضريبية منظمة قابلة للتوسع.'],

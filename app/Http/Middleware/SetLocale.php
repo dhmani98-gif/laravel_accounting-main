@@ -11,10 +11,21 @@ class SetLocale
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $locale = $request->user()?->language
-            ?? $request->query('locale')
-            ?? $request->session()->get('locale', config('accounting.localization.default_locale', 'ar'));
-        $locale = in_array($locale, config('accounting.localization.supported_locales', ['en', 'ar', 'de']), true) ? $locale : 'en';
+        $supportedLocales = config('accounting.localization.supported_locales', ['en', 'ar', 'de']);
+        $locale = 'en';
+
+        foreach ([
+            $request->query('locale'),
+            $request->session()->get('locale'),
+            $request->user()?->language,
+            config('accounting.localization.default_locale', 'ar'),
+        ] as $candidate) {
+            if (is_string($candidate) && in_array($candidate, $supportedLocales, true)) {
+                $locale = $candidate;
+                break;
+            }
+        }
+
         App::setLocale($locale);
         $request->session()->put('locale', $locale);
 

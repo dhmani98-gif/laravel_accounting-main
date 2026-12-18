@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'double_entry' => 'Double-entry accounting',
+    'company_currency' => 'Currencies for your business',
+    'reviewable_records' => 'Records ready to review',
+    'preview_badge' => 'Illustrative preview',
+    'workspace_label' => 'Company workspace',
+    'ledger_title' => 'Balanced journal',
+    'ledger_copy' => 'Record balanced entries and link each movement to its accounts.',
+    'reports_title' => 'Financial reports',
+    'activity_label' => 'Workflow overview',
+    'recent_work' => 'Recorded activity',
+    'invoice_row' => 'Sales invoice',
+    'invoice_subrow' => 'Invoices and payments',
+    'journal_row' => 'Journal entry',
+    'journal_subrow' => 'Debits and credits',
+    'recorded_state' => 'Recorded',
+    'balanced_state' => 'Balanced',
+    'preview_note' => 'Illustrative design; no actual financial data is shown.',
+    'preview_aria' => 'Illustrative workspace preview',
+    'markets_note' => 'Settings vary by country, currency, and available forms.',
+    'tax_disclaimer' => 'The system helps organize records for review; this does not mean a return is filed with an authority or guarantee compliance. Verify each jurisdiction’s requirements with a qualified professional.',
+    'final_title' => 'Start with organized records from day one.',
+    'final_copy' => 'Create your company workspace and choose its market, language, and currency.',
+];

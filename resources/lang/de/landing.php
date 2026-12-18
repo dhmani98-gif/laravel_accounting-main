@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'double_entry' => 'Doppelte Buchführung',
+    'company_currency' => 'Währungen für Ihr Unternehmen',
+    'reviewable_records' => 'Übersichtliche prüfbare Belege',
+    'preview_badge' => 'Beispielansicht',
+    'workspace_label' => 'Unternehmensbereich',
+    'ledger_title' => 'Ausgeglichenes Journal',
+    'ledger_copy' => 'Erfassen Sie ausgeglichene Buchungen und verknüpfen Sie sie mit Konten.',
+    'reports_title' => 'Finanzberichte',
+    'activity_label' => 'Arbeitsablauf im Überblick',
+    'recent_work' => 'Erfasste Vorgänge',
+    'invoice_row' => 'Ausgangsrechnung',
+    'invoice_subrow' => 'Rechnungen und Zahlungen',
+    'journal_row' => 'Buchungssatz',
+    'journal_subrow' => 'Soll und Haben',
+    'recorded_state' => 'Erfasst',
+    'balanced_state' => 'Ausgeglichen',
+    'preview_note' => 'Illustratives Design; es werden keine echten Finanzdaten angezeigt.',
+    'preview_aria' => 'Illustrative Vorschau des Arbeitsbereichs',
+    'markets_note' => 'Einstellungen richten sich nach Land, Währung und verfügbaren Formularen.',
+    'tax_disclaimer' => 'Das System hilft, Belege für die Prüfung zu ordnen; dies bedeutet weder eine Einreichung bei Behörden noch eine Garantie für die Einhaltung von Vorschriften. Prüfen Sie die Anforderungen jeder Rechtsordnung mit einer qualifizierten Fachperson.',
+    'final_title' => 'Von Anfang an mit geordneten Belegen arbeiten.',
+    'final_copy' => 'Erstellen Sie Ihren Unternehmensbereich und wählen Sie Markt, Sprache und Währung.',
+];
