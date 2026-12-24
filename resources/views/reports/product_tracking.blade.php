@@ -156,7 +156,7 @@
             <h1 class="tracking-title">استعلامات تتبع المنتج</h1>
             <p class="tracking-subtitle">مراقبة المنتجات المتتبعة في نظامك من خلال متابعة معلومات مثل الموقع، حالة المنتج، تاريخ الانتهاء وغيرها</p>
         </div>
-        <a href="{{ route('reports.index') }}" class="btn btn-outline-secondary">
+        <a href="{{ route('reports') }}" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-right"></i> العودة للتقارير
         </a>
     </div>
@@ -310,7 +310,7 @@
                                 @endif
                             </td>
                             <td>
-                                <a href="{{ route('products.show', $product) }}" class="btn btn-sm btn-outline-primary">
+                                <a href="{{ route('products') }}" class="btn btn-sm btn-outline-primary">
                                     <i class="bi bi-eye"></i> عرض
                                 </a>
                             </td>

@@ -234,7 +234,7 @@ class AccountingPageController extends Controller
                 $journalEntry = $this->accountingService->syncInvoiceEntry($freshInvoice, $user);
                 $this->inventoryMovementService->syncInvoice($freshInvoice);
             } else {
-                $this->accountingService->deleteAutomaticEntriesForSource($invoice);
+                $this->accountingService->deleteAutomaticEntriesForSource($invoice, $user);
                 $this->inventoryMovementService->deleteForSource($invoice);
             }
 
@@ -247,13 +247,14 @@ class AccountingPageController extends Controller
     public function destroyInvoice(Request $request, Invoice $invoice): RedirectResponse
     {
         $company = $this->company($request);
+        $user = $request->user();
         abort_if((int) $invoice->company_id !== (int) $company->id, 404);
 
         if ((float) $invoice->paid_amount > 0) {
             return redirect()->route('invoices.show', $invoice)->with('error', 'لا يمكن حذف فاتورة تم تسجيل دفعات عليها.');
         }
 
-        DB::transaction(function () use ($invoice, $company) {
+        DB::transaction(function () use ($invoice, $company, $user) {
             $invoice->loadMissing('items.product');
 
             if ($this->shouldConsumeInvoiceStock((string) $invoice->status)) {
@@ -266,7 +267,7 @@ class AccountingPageController extends Controller
 
             $this->paymentSyncService->deleteInvoicePayments($invoice);
             $this->inventoryMovementService->deleteForSource($invoice);
-            $this->accountingService->deleteAutomaticEntriesForSource($invoice);
+            $this->accountingService->deleteAutomaticEntriesForSource($invoice, $user);
             $invoice->delete();
         });
 
@@ -673,13 +674,14 @@ class AccountingPageController extends Controller
     public function destroyPurchase(Request $request, Purchase $purchase): RedirectResponse
     {
         $company = $this->company($request);
+        $user = $request->user();
         abort_if((int) $purchase->company_id !== (int) $company->id, 404);
 
         if ((float) $purchase->paid_amount > 0) {
             return redirect()->route('purchases')->with('status', 'لا يمكن حذف طلب شراء تم تسجيل دفعات عليه.');
         }
 
-        DB::transaction(function () use ($purchase, $company) {
+        DB::transaction(function () use ($purchase, $company, $user) {
             $purchase->loadMissing(['items.product']);
 
             if ($this->shouldReceivePurchaseStock((string) $purchase->status) && $this->inventoryMovementService->hasMovementsForSource($purchase)) {
@@ -688,7 +690,7 @@ class AccountingPageController extends Controller
 
             $this->paymentSyncService->deletePurchasePayments($purchase);
             $this->inventoryMovementService->deleteForSource($purchase);
-            $this->accountingService->deleteAutomaticEntriesForSource($purchase);
+            $this->accountingService->deleteAutomaticEntriesForSource($purchase, $user);
 
             if ($purchase->attachment_path) {
                 Storage::disk('public')->delete($purchase->attachment_path);
@@ -1166,10 +1168,11 @@ class AccountingPageController extends Controller
     public function destroyExpense(Request $request, Expense $expense): RedirectResponse
     {
         $company = $this->company($request);
+        $user = $request->user();
         abort_if((int) $expense->company_id !== (int) $company->id, 404);
 
-        DB::transaction(function () use ($expense) {
-            $this->accountingService->deleteAutomaticEntriesForSource($expense);
+        DB::transaction(function () use ($expense, $user) {
+            $this->accountingService->deleteAutomaticEntriesForSource($expense, $user);
             $expense->delete();
         });
 

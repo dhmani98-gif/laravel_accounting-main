@@ -195,7 +195,7 @@
             <a href="{{ route('reports.product-performance.print') }}" class="btn btn-outline-primary" target="_blank">
                 <i class="bi bi-printer"></i> طباعة
             </a>
-            <a href="{{ route('reports.index') }}" class="btn btn-outline-secondary">
+            <a href="{{ route('reports') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-right"></i> العودة للتقارير
             </a>
         </div>

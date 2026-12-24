@@ -6,6 +6,16 @@ use Symfony\Component\Console\Input\ArgvInput;
 
 define('LARAVEL_START', microtime(true));
 
+// Wasmer may run a post-deploy `php artisan migrate` without --force.
+// Production migrations must remain non-interactive in unattended deploys.
+if (
+    getenv('APP_ENV') === 'production'
+    && (($argv[1] ?? null) === 'migrate')
+    && !in_array('--force', $argv, true)
+) {
+    $argv[] = '--force';
+}
+
 // Register the Composer autoloader...
 require __DIR__.'/vendor/autoload.php';
 
