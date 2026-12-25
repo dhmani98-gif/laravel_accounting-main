@@ -10,6 +10,21 @@
         return in_array($definition->status, ['approved', 'active', 'published'], true)
             && ($companyCountry === '' || $companyCountry === $formCountry);
     })->values();
+    $taxUiLabels = [
+        'formula' => __('tax.formula_badge'),
+        'overridden' => __('tax.overridden_badge'),
+        'journalLines' => __('tax.journal_lines_count'),
+        'override' => __('tax.override_action'),
+        'save' => __('tax.save_override'),
+        'cancel' => __('tax.cancel'),
+        'reasonPlaceholder' => __('tax.override_reason_placeholder'),
+        'validationsTitle' => __('tax.validations_title'),
+        'noValidations' => __('tax.no_validations'),
+        'approvedNotice' => __('tax.approved_locked_notice'),
+        'requestFailed' => __('tax.request_failed'),
+        'confirmApprove' => __('tax.confirm_approve'),
+        'statuses' => __('tax.status'),
+    ];
 @endphp
 
 <div class="container-fluid">
@@ -231,21 +246,7 @@
 (function () {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const canManage = @json((bool) ($canManageAccounts ?? false));
-    const labels = @json([
-        'formula' => __('tax.formula_badge'),
-        'overridden' => __('tax.overridden_badge'),
-        'journalLines' => __('tax.journal_lines_count'),
-        'override' => __('tax.override_action'),
-        'save' => __('tax.save_override'),
-        'cancel' => __('tax.cancel'),
-        'reasonPlaceholder' => __('tax.override_reason_placeholder'),
-        'validationsTitle' => __('tax.validations_title'),
-        'noValidations' => __('tax.no_validations'),
-        'approvedNotice' => __('tax.approved_locked_notice'),
-        'requestFailed' => __('tax.request_failed'),
-        'confirmApprove' => __('tax.confirm_approve'),
-        'statuses' => __('tax.status'),
-    ]);
+    const labels = @json($taxUiLabels);
 
     let activeRunId = null;
 
