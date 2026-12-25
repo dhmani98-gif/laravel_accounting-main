@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\TaxFormController;
 use App\Http\Controllers\ZatcaController;
 use Illuminate\Support\Facades\Route;
@@ -20,7 +21,7 @@ Route::middleware(['web', 'auth', 'password.change', 'company'])->prefix('tax')-
     });
 });
 
-Route::middleware(['web', 'auth', 'password.change', 'company'])->prefix('zatca')->group(function (): void {
+Route::middleware(['web', 'auth', 'password.change', 'company', 'plan.feature:zatca_phase2'])->prefix('zatca')->group(function (): void {
     Route::get('/device', [ZatcaController::class, 'showDevice'])
         ->name('api.zatca.device.show')
         ->middleware('permission:view_reports');
@@ -38,5 +39,15 @@ Route::middleware(['web', 'auth', 'password.change', 'company'])->prefix('zatca'
         Route::get('/invoices/{invoiceId}/verify', [ZatcaController::class, 'verifyInvoice'])->name('api.zatca.invoices.verify');
         Route::get('/invoices/{invoiceId}/xml', [ZatcaController::class, 'downloadXml'])->name('api.zatca.invoices.xml');
         Route::post('/invoices/{invoiceId}/submit', [ZatcaController::class, 'submitInvoice'])->name('api.zatca.invoices.submit');
+    });
+});
+
+Route::middleware(['web', 'auth', 'password.change', 'company'])->prefix('billing')->group(function (): void {
+    Route::get('/plans', [BillingController::class, 'apiPlans'])->name('api.billing.plans');
+    Route::get('/subscription', [BillingController::class, 'apiCurrent'])->name('api.billing.subscription');
+
+    Route::middleware('permission:manage_settings')->group(function (): void {
+        Route::post('/subscribe', [BillingController::class, 'apiSubscribe'])->name('api.billing.subscribe');
+        Route::post('/cancel', [BillingController::class, 'apiCancel'])->name('api.billing.cancel');
     });
 });

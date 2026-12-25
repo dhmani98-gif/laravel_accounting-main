@@ -41,10 +41,12 @@
                     <i class="fas fa-code-branch"></i>
                     <span>{{ __('navigation.branches') }}</span>
                 </a>
-                <a href="{{ route('employees.index') }}" class="nav-link {{ request()->routeIs('employees.*') || request()->routeIs('hr') ? 'active' : '' }}">
-                    <i class="fas fa-user-tie"></i>
-                    <span>{{ __('navigation.employees') }}</span>
-                </a>
+                @if (config('saas.modules.hr_enabled', false))
+                    <a href="{{ route('employees.index') }}" class="nav-link {{ request()->routeIs('employees.*') || request()->routeIs('hr') ? 'active' : '' }}">
+                        <i class="fas fa-user-tie"></i>
+                        <span>{{ __('navigation.employees') }}</span>
+                    </a>
+                @endif
             @endif
             @if ($currentUser?->hasPermission('manage_invoices'))
                 <a href="{{ route('invoices') }}" class="nav-link {{ request()->routeIs('invoices*') ? 'active' : '' }}">
@@ -107,6 +109,10 @@
                 </a>
             @endif
             @if ($currentUser?->hasPermission('manage_settings'))
+                <a href="{{ route('billing.index') }}" class="nav-link {{ request()->routeIs('billing.*') ? 'active' : '' }}">
+                    <i class="fas fa-credit-card"></i>
+                    <span>{{ app()->getLocale() === 'ar' ? 'الاشتراك والباقات' : 'Billing & Plans' }}</span>
+                </a>
                 <a href="{{ route('settings') }}" class="nav-link {{ request()->routeIs('settings') ? 'active' : '' }}">
                     <i class="fas fa-cog"></i>
                     <span>{{ __('navigation.settings') }}</span>
@@ -135,9 +141,16 @@
                     @csrf
                     <label class="visually-hidden" for="languageSwitcher">{{ __('messages.switch_language') }}</label>
                     <select id="languageSwitcher" name="language" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="{{ __('messages.switch_language') }}">
-                        <option value="ar" {{ app()->getLocale() === 'ar' ? 'selected' : '' }}>العربية</option>
-                        <option value="en" {{ app()->getLocale() === 'en' ? 'selected' : '' }}>English</option>
-                        <option value="de" {{ app()->getLocale() === 'de' ? 'selected' : '' }}>Deutsch</option>
+                        @php($uiLocales = config('saas.ui_locales', ['ar', 'en']))
+                        @if (in_array('ar', $uiLocales, true))
+                            <option value="ar" {{ app()->getLocale() === 'ar' ? 'selected' : '' }}>العربية</option>
+                        @endif
+                        @if (in_array('en', $uiLocales, true))
+                            <option value="en" {{ app()->getLocale() === 'en' ? 'selected' : '' }}>English</option>
+                        @endif
+                        @if (in_array('de', $uiLocales, true))
+                            <option value="de" {{ app()->getLocale() === 'de' ? 'selected' : '' }}>Deutsch</option>
+                        @endif
                     </select>
                 </form>
                 <div class="dropdown">
