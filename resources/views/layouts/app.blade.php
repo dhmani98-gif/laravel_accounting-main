@@ -6,9 +6,10 @@
     <title>@yield('title', 'المحاسب الذكي') | SmartBooks</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap{{ app()->getLocale() === 'ar' ? '.rtl' : '' }}.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/saas-ui.css') }}">
     @stack('styles')
 </head>
 <body>
@@ -107,6 +108,10 @@
                     <i class="fas fa-file-invoice-dollar"></i>
                     <span>{{ __('messages.tax_center') }}</span>
                 </a>
+                <a href="{{ route('zatca.index') }}" class="nav-link {{ request()->routeIs('zatca.*') ? 'active' : '' }}">
+                    <i class="fas fa-shield-halved"></i>
+                    <span>{{ app()->getLocale() === 'ar' ? 'فاتورة (ZATCA)' : 'ZATCA FATOORA' }}</span>
+                </a>
             @endif
             @if ($currentUser?->hasPermission('manage_settings'))
                 <a href="{{ route('billing.index') }}" class="nav-link {{ request()->routeIs('billing.*') ? 'active' : '' }}">
@@ -137,6 +142,12 @@
             @endif
 
             <div class="top-nav-right">
+                @if ($currentUser?->hasPermission('manage_settings') && $currentCompany)
+                    <a href="{{ route('billing.index') }}" class="plan-pill d-none d-md-inline-flex me-2">
+                        <i class="fas fa-crown"></i>
+                        <span>{{ strtoupper((string) ($currentCompany->subscription_plan ?: 'trial')) }}</span>
+                    </a>
+                @endif
                 <form method="POST" action="{{ route('preferences.language.update') }}" class="d-inline-flex align-items-center me-2">
                     @csrf
                     <label class="visually-hidden" for="languageSwitcher">{{ __('messages.switch_language') }}</label>

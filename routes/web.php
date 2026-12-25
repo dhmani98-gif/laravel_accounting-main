@@ -8,7 +8,9 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProductReportController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\MoyasarWebhookController;
 use App\Http\Controllers\TaxFormController;
+use App\Http\Controllers\ZatcaController;
 use App\Http\Controllers\LocalizationController;
 
 // Authentication Routes
@@ -31,6 +33,9 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 Route::middleware(['auth', 'password.change', 'company'])->group(function () {
     Route::post('/preferences/language', [LocalizationController::class, 'update'])->name('preferences.language.update');
     Route::get('/tax-center', [TaxFormController::class, 'page'])->name('tax.center')->middleware('permission:view_reports');
+    Route::get('/zatca', [ZatcaController::class, 'page'])
+        ->name('zatca.index')
+        ->middleware(['permission:view_reports', 'plan.feature:zatca_phase2']);
 
     Route::middleware('permission:manage_invoices')->group(function () {
         Route::get('/invoices', [AccountingPageController::class, 'invoices'])->name('invoices');
@@ -148,6 +153,7 @@ Route::middleware(['auth', 'password.change', 'company'])->group(function () {
 
     Route::middleware('permission:manage_settings')->group(function () {
         Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
+        Route::get('/billing/moyasar/callback', [MoyasarWebhookController::class, 'callback'])->name('billing.moyasar.callback');
         Route::post('/billing/subscribe', [BillingController::class, 'subscribeWeb'])->name('billing.subscribe');
         Route::post('/billing/cancel', [BillingController::class, 'cancelWeb'])->name('billing.cancel');
 

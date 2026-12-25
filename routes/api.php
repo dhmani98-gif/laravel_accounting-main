@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BillingController;
+use App\Http\Controllers\MoyasarWebhookController;
 use App\Http\Controllers\TaxFormController;
 use App\Http\Controllers\ZatcaController;
 use Illuminate\Support\Facades\Route;
@@ -51,3 +52,6 @@ Route::middleware(['web', 'auth', 'password.change', 'company'])->prefix('billin
         Route::post('/cancel', [BillingController::class, 'apiCancel'])->name('api.billing.cancel');
     });
 });
+
+// Stateless payment gateway webhooks (authenticated via signed/shared secret header)
+Route::post('/webhooks/moyasar', [MoyasarWebhookController::class, 'webhook'])->name('api.webhooks.moyasar');
