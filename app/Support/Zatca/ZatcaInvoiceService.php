@@ -257,10 +257,12 @@ class ZatcaInvoiceService
             );
 
             $signedXml = null;
+            $invoiceHash = $built['invoice_hash'];
             $qrTlvBase64 = $built['qr_tlv_base64'];
             $signedResult = $this->trySignWithDevice($device, $built['xml']);
             if ($signedResult !== null) {
                 $signedXml = $signedResult['signed_xml'];
+                $invoiceHash = $signedResult['invoice_hash'];
                 $qrTlvBase64 = $signedResult['qr_tlv_base64'];
             }
 
@@ -272,7 +274,7 @@ class ZatcaInvoiceService
                 'uuid' => $uuid,
                 'icv' => $icv,
                 'pih' => $pih,
-                'invoice_hash' => $built['invoice_hash'],
+                'invoice_hash' => $invoiceHash,
                 'invoice_type' => $resolvedType,
                 'document_type_code' => $documentTypeCode,
                 'invoice_subtype' => $resolvedType === 'standard' ? '0100000' : '0200000',
@@ -287,7 +289,7 @@ class ZatcaInvoiceService
 
             DB::table('zatca_devices')->where('id', $device->id)->update([
                 'last_icv' => $icv,
-                'last_pih' => $built['invoice_hash'],
+                'last_pih' => $invoiceHash,
                 'updated_at' => $now,
             ]);
 
@@ -487,7 +489,7 @@ class ZatcaInvoiceService
     }
 
     /**
-     * @return array{signed_xml: string, qr_tlv_base64: string}|null
+     * @return array{signed_xml: string, invoice_hash: string, qr_tlv_base64: string}|null
      */
     private function trySignWithDevice(object $device, string $unsignedXml): ?array
     {
@@ -508,6 +510,7 @@ class ZatcaInvoiceService
 
         return [
             'signed_xml' => $signed['signed_xml'],
+            'invoice_hash' => $signed['invoice_hash'],
             'qr_tlv_base64' => $signed['qr_tlv_base64'],
         ];
     }

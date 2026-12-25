@@ -16,6 +16,7 @@ class ZatcaUblXmlBuilder
     private const NS_INVOICE = 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2';
     private const NS_CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2';
     private const NS_CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2';
+    private const NS_EXT = 'urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2';
 
     public function __construct(
         private readonly ZatcaTlvEncoder $tlvEncoder,
@@ -179,6 +180,7 @@ class ZatcaUblXmlBuilder
         $root = $dom->createElementNS(self::NS_INVOICE, 'Invoice');
         $root->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:cac', self::NS_CAC);
         $root->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:cbc', self::NS_CBC);
+        $root->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:ext', self::NS_EXT);
         $dom->appendChild($root);
 
         $this->appendCbc($dom, $root, 'ProfileID', 'reporting:1.0');
