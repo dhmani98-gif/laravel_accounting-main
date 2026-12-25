@@ -43,6 +43,8 @@ class TaxMappingService
             ->orderBy('id')
             ->get();
 
+        $this->ensureDefaultSaudiVatMappings($companyId, $definition, $fields);
+
         $mappings = DB::table('tax_form_field_account_mappings as mapping')
             ->join('accounts', 'accounts.id', '=', 'mapping.account_id')
             ->whereIn('mapping.tax_form_field_id', $fields->pluck('id'))
@@ -89,7 +91,20 @@ class TaxMappingService
             'validations' => [],
         ];
 
+        $currency = $taxProfileId
+            ? $this->profileCurrency($taxProfileId)
+            : DB::table('companies')->where('id', $companyId)->value('currency');
+
+        $formulaFields = [];
+
         foreach ($fields as $field) {
+            $formula = trim((string) ($field->formula ?? ''));
+            if ($formula !== '') {
+                $formulaFields[] = $field;
+
+                continue;
+            }
+
             $fieldMappings = $mappingsByField->get($field->id, collect());
             $fieldLines = collect();
             $rawValue = '0';
@@ -141,6 +156,19 @@ class TaxMappingService
             $roundingDifference = $this->decimalSubtract($reportedValue, $rawValue);
             $validationMessages = $this->validateField($field, $reportedValue);
 
+            if (
+                strtoupper((string) $definition->jurisdiction) === 'SA'
+                && $field->field_key === 'standard_rated_purchases_vat'
+                && $this->decimalCompare($reportedValue, '0') > 0
+            ) {
+                $validationMessages[] = [
+                    'rule_code' => 'input_vat_eligibility_review',
+                    'severity' => 'warning',
+                    'message' => 'Verify input VAT deduction eligibility and supporting ZATCA-compliant tax invoices before filing.',
+                    'context' => ['reported_value' => $reportedValue],
+                ];
+            }
+
             foreach ($validationMessages as $validation) {
                 $result['validations'][] = array_merge($validation, [
                     'field_key' => $field->field_key,
@@ -154,7 +182,7 @@ class TaxMappingService
                 'raw_value' => $rawValue,
                 'reported_value' => $reportedValue,
                 'rounding_difference' => $roundingDifference,
-                'currency' => $taxProfileId ? $this->profileCurrency($taxProfileId) : null,
+                'currency' => $currency,
                 'provenance' => [
                     'period_start' => $periodStart,
                     'period_end' => $periodEnd,
@@ -165,7 +193,89 @@ class TaxMappingService
             ];
         }
 
+        $this->evaluateFormulaFields($formulaFields, $result, $periodStart, $periodEnd, $taxProfileId, $currency);
+
         return $result;
+    }
+
+    /**
+     * Recalculate non-overridden formula fields for an existing run after a manual override.
+     */
+    public function recalculateFormulaFieldsForRun(int $taxReturnRunId): void
+    {
+        $run = DB::table('tax_return_runs')->where('id', $taxReturnRunId)->first();
+        if (! $run) {
+            return;
+        }
+
+        $rows = DB::table('tax_return_values as value')
+            ->join('tax_form_fields as field', 'field.id', '=', 'value.tax_form_field_id')
+            ->where('value.tax_return_run_id', $taxReturnRunId)
+            ->select([
+                'value.id as value_id',
+                'value.reported_numeric_value',
+                'value.is_overridden',
+                'field.field_key',
+                'field.formula',
+                'field.scale',
+                'field.rounding_policy',
+            ])
+            ->orderBy('field.id')
+            ->get();
+
+        $currentValues = [];
+        $pending = [];
+
+        foreach ($rows as $row) {
+            $formula = trim((string) ($row->formula ?? ''));
+            if ($formula !== '' && ! (bool) $row->is_overridden) {
+                $pending[] = $row;
+            } else {
+                $currentValues[$row->field_key] = (string) ($row->reported_numeric_value ?? '0');
+            }
+        }
+
+        $maxPasses = count($pending) + 1;
+        for ($pass = 0; $pass < $maxPasses && ! empty($pending); $pass++) {
+            $remaining = [];
+            $progressed = false;
+
+            foreach ($pending as $row) {
+                $refs = $this->extractFormulaReferences((string) $row->formula);
+                $ready = true;
+                foreach ($refs as $ref) {
+                    if (! array_key_exists($ref, $currentValues)) {
+                        $ready = false;
+                        break;
+                    }
+                }
+
+                if (! $ready) {
+                    $remaining[] = $row;
+                    continue;
+                }
+
+                $rawValue = $this->evaluateFormula((string) $row->formula, $currentValues);
+                $scale = max(0, min(12, (int) $row->scale));
+                $reportedValue = $this->decimalRound($rawValue, $scale, (string) $row->rounding_policy);
+                $roundingDifference = $this->decimalSubtract($reportedValue, $rawValue);
+
+                DB::table('tax_return_values')->where('id', $row->value_id)->update([
+                    'raw_numeric_value' => $rawValue,
+                    'reported_numeric_value' => $reportedValue,
+                    'rounding_difference' => $roundingDifference,
+                    'updated_at' => now(),
+                ]);
+
+                $currentValues[$row->field_key] = $reportedValue;
+                $progressed = true;
+            }
+
+            $pending = $remaining;
+            if (! $progressed) {
+                break;
+            }
+        }
     }
 
     /**
@@ -250,12 +360,17 @@ class TaxMappingService
                 ]);
             }
 
+            $hasBlockingErrors = collect($calculation['validations'])
+                ->contains(fn (array $validation): bool => ($validation['severity'] ?? 'error') === 'error');
+
             DB::table('tax_return_runs')->where('id', $taxReturnRunId)->update([
-                'status' => empty($calculation['validations']) ? 'calculated' : 'validation_failed',
+                'status' => $hasBlockingErrors ? 'validation_failed' : 'calculated',
                 'summary' => json_encode([
                     'field_count' => count($calculation['fields']),
                     'fact_count' => count($calculation['facts']),
                     'validation_count' => count($calculation['validations']),
+                    'error_count' => collect($calculation['validations'])->where('severity', 'error')->count(),
+                    'warning_count' => collect($calculation['validations'])->where('severity', 'warning')->count(),
                 ], JSON_THROW_ON_ERROR),
                 'updated_at' => now(),
             ]);
@@ -364,6 +479,315 @@ class TaxMappingService
     private function profileCurrency(int $taxProfileId): ?string
     {
         return DB::table('tax_profiles')->where('id', $taxProfileId)->value('currency');
+    }
+
+    private function ensureDefaultSaudiVatMappings(int $companyId, object $definition, $fields): void
+    {
+        if (strtoupper((string) $definition->jurisdiction) !== 'SA' || ! str_starts_with((string) $definition->code, 'SA-VAT-')) {
+            return;
+        }
+
+        $defaults = [
+            'standard_rated_sales_amount' => ['code' => '4101', 'include_children' => true, 'tax_tag' => 'sa_vat.output.standard_base', 'direction' => 'both'],
+            'standard_rated_sales_vat' => ['code' => '2105', 'include_children' => false, 'tax_tag' => 'sa_vat.output.standard_tax', 'direction' => 'both'],
+            'standard_rated_purchases_amount' => ['code' => '5101', 'include_children' => true, 'tax_tag' => 'sa_vat.input.standard_base', 'direction' => 'both'],
+            'standard_rated_purchases_vat' => ['code' => '1107', 'include_children' => false, 'tax_tag' => 'sa_vat.input.standard_tax', 'direction' => 'both'],
+        ];
+
+        $fieldsByKey = $fields->keyBy('field_key');
+
+        foreach ($defaults as $fieldKey => $spec) {
+            $field = $fieldsByKey->get($fieldKey);
+            if (! $field) {
+                continue;
+            }
+
+            $hasCompanyMapping = DB::table('tax_form_field_account_mappings')
+                ->where('tax_form_field_id', $field->id)
+                ->where('company_id', $companyId)
+                ->exists();
+
+            if ($hasCompanyMapping) {
+                continue;
+            }
+
+            $rootAccount = DB::table('accounts')
+                ->where('company_id', $companyId)
+                ->where('code', $spec['code'])
+                ->first();
+
+            if (! $rootAccount) {
+                continue;
+            }
+
+            $accountIds = collect([(int) $rootAccount->id]);
+            if ($spec['include_children']) {
+                $childIds = DB::table('accounts')
+                    ->where('company_id', $companyId)
+                    ->where('parent_id', $rootAccount->id)
+                    ->pluck('id')
+                    ->map(fn ($id): int => (int) $id);
+                $accountIds = $accountIds->merge($childIds)->unique()->values();
+            }
+
+            $now = now();
+            foreach ($accountIds as $accountId) {
+                DB::table('tax_form_field_account_mappings')->updateOrInsert(
+                    [
+                        'tax_form_field_id' => $field->id,
+                        'company_id' => $companyId,
+                        'account_id' => $accountId,
+                        'tax_tag' => $spec['tax_tag'],
+                    ],
+                    [
+                        'direction' => $spec['direction'],
+                        'allocation_percent' => null,
+                        'mapping_mode' => 'include',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]
+                );
+            }
+        }
+    }
+
+    private function evaluateFormulaFields(
+        array $formulaFields,
+        array &$result,
+        string $periodStart,
+        string $periodEnd,
+        ?int $taxProfileId,
+        ?string $currency,
+    ): void {
+        if (empty($formulaFields)) {
+            return;
+        }
+
+        $rawValues = [];
+        foreach ($result['fields'] as $key => $fieldData) {
+            $rawValues[$key] = (string) $fieldData['raw_value'];
+        }
+
+        $pending = $formulaFields;
+        $maxPasses = count($pending) + 1;
+
+        for ($pass = 0; $pass < $maxPasses && ! empty($pending); $pass++) {
+            $remaining = [];
+            $progressed = false;
+
+            foreach ($pending as $field) {
+                $formula = trim((string) $field->formula);
+                $refs = $this->extractFormulaReferences($formula);
+                $ready = true;
+                foreach ($refs as $ref) {
+                    if (! array_key_exists($ref, $rawValues)) {
+                        $ready = false;
+                        break;
+                    }
+                }
+
+                if (! $ready) {
+                    $remaining[] = $field;
+                    continue;
+                }
+
+                $rawValue = $this->evaluateFormula($formula, $rawValues);
+                $scale = max(0, min(12, (int) $field->scale));
+                $reportedValue = $this->decimalRound($rawValue, $scale, (string) $field->rounding_policy);
+                $roundingDifference = $this->decimalSubtract($reportedValue, $rawValue);
+                $validationMessages = $this->validateField($field, $reportedValue);
+
+                foreach ($validationMessages as $validation) {
+                    $result['validations'][] = array_merge($validation, [
+                        'field_key' => $field->field_key,
+                    ]);
+                }
+
+                $journalLineIds = collect($refs)
+                    ->flatMap(fn (string $ref): array => $result['fields'][$ref]['provenance']['journal_line_ids'] ?? [])
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $result['fields'][$field->field_key] = [
+                    'field_id' => (int) $field->id,
+                    'form_line' => $field->form_line,
+                    'label' => $field->label,
+                    'raw_value' => $rawValue,
+                    'reported_value' => $reportedValue,
+                    'rounding_difference' => $roundingDifference,
+                    'currency' => $currency,
+                    'provenance' => [
+                        'period_start' => $periodStart,
+                        'period_end' => $periodEnd,
+                        'tax_profile_id' => $taxProfileId,
+                        'formula' => $formula,
+                        'referenced_fields' => $refs,
+                        'mappings' => [],
+                        'journal_line_ids' => $journalLineIds,
+                    ],
+                ];
+
+                $rawValues[$field->field_key] = $rawValue;
+                $progressed = true;
+            }
+
+            $pending = $remaining;
+            if (! $progressed) {
+                break;
+            }
+        }
+
+        if (! empty($pending)) {
+            $unresolved = implode(', ', array_map(fn (object $f): string => (string) $f->field_key, $pending));
+            throw new RuntimeException('Unresolvable or cyclic tax form formulas for fields: ' . $unresolved);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function extractFormulaReferences(string $formula): array
+    {
+        preg_match_all('/[a-zA-Z_][a-zA-Z0-9_]*/', $formula, $matches);
+
+        return array_values(array_unique($matches[0] ?? []));
+    }
+
+    /**
+     * Safe arbitrary-precision arithmetic parser supporting +, -, *, /, parentheses, numbers, and field references.
+     *
+     * @param  array<string, string>  $variables
+     */
+    private function evaluateFormula(string $formula, array $variables): string
+    {
+        $tokens = $this->tokenizeFormula($formula);
+        $position = 0;
+        $value = $this->parseAdditive($tokens, $position, $variables);
+
+        if ($position !== count($tokens)) {
+            throw new InvalidArgumentException('Unexpected token in tax form formula: ' . ($tokens[$position]['value'] ?? ''));
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return list<array{type: string, value: string}>
+     */
+    private function tokenizeFormula(string $formula): array
+    {
+        $tokens = [];
+        $length = strlen($formula);
+        $i = 0;
+
+        while ($i < $length) {
+            $char = $formula[$i];
+            if (ctype_space($char)) {
+                $i++;
+                continue;
+            }
+
+            if (in_array($char, ['+', '-', '*', '/', '(', ')'], true)) {
+                $tokens[] = ['type' => $char, 'value' => $char];
+                $i++;
+                continue;
+            }
+
+            if (preg_match('/\G\d+(?:\.\d+)?/', $formula, $match, 0, $i) === 1) {
+                $tokens[] = ['type' => 'number', 'value' => $match[0]];
+                $i += strlen($match[0]);
+                continue;
+            }
+
+            if (preg_match('/\G[a-zA-Z_][a-zA-Z0-9_]*/', $formula, $match, 0, $i) === 1) {
+                $tokens[] = ['type' => 'ident', 'value' => $match[0]];
+                $i += strlen($match[0]);
+                continue;
+            }
+
+            throw new InvalidArgumentException('Invalid character in tax form formula: ' . $char);
+        }
+
+        return $tokens;
+    }
+
+    private function parseAdditive(array $tokens, int &$position, array $variables): string
+    {
+        $left = $this->parseMultiplicative($tokens, $position, $variables);
+
+        while ($position < count($tokens) && in_array($tokens[$position]['type'], ['+', '-'], true)) {
+            $op = $tokens[$position]['type'];
+            $position++;
+            $right = $this->parseMultiplicative($tokens, $position, $variables);
+            $left = $op === '+' ? $this->decimalAdd($left, $right) : $this->decimalSubtract($left, $right);
+        }
+
+        return $left;
+    }
+
+    private function parseMultiplicative(array $tokens, int &$position, array $variables): string
+    {
+        $left = $this->parseUnary($tokens, $position, $variables);
+
+        while ($position < count($tokens) && in_array($tokens[$position]['type'], ['*', '/'], true)) {
+            $op = $tokens[$position]['type'];
+            $position++;
+            $right = $this->parseUnary($tokens, $position, $variables);
+            $left = $op === '*' ? $this->decimalMultiply($left, $right) : $this->decimalDivide($left, $right);
+        }
+
+        return $left;
+    }
+
+    private function parseUnary(array $tokens, int &$position, array $variables): string
+    {
+        if ($position < count($tokens) && in_array($tokens[$position]['type'], ['+', '-'], true)) {
+            $op = $tokens[$position]['type'];
+            $position++;
+            $operand = $this->parseUnary($tokens, $position, $variables);
+
+            return $op === '-' ? $this->decimalMultiply($operand, '-1') : $operand;
+        }
+
+        return $this->parsePrimary($tokens, $position, $variables);
+    }
+
+    private function parsePrimary(array $tokens, int &$position, array $variables): string
+    {
+        if ($position >= count($tokens)) {
+            throw new InvalidArgumentException('Unexpected end of tax form formula.');
+        }
+
+        $token = $tokens[$position];
+
+        if ($token['type'] === 'number') {
+            $position++;
+
+            return $this->decimalAdd($token['value'], '0');
+        }
+
+        if ($token['type'] === 'ident') {
+            $position++;
+            if (! array_key_exists($token['value'], $variables)) {
+                throw new InvalidArgumentException('Unknown field reference in tax form formula: ' . $token['value']);
+            }
+
+            return $this->decimalAdd((string) $variables[$token['value']], '0');
+        }
+
+        if ($token['type'] === '(') {
+            $position++;
+            $value = $this->parseAdditive($tokens, $position, $variables);
+            if ($position >= count($tokens) || $tokens[$position]['type'] !== ')') {
+                throw new InvalidArgumentException('Unclosed parenthesis in tax form formula.');
+            }
+            $position++;
+
+            return $value;
+        }
+
+        throw new InvalidArgumentException('Unexpected token in tax form formula: ' . $token['value']);
     }
 
     private function decimalAdd(string $left, string $right): string
