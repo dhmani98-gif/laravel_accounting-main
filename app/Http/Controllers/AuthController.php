@@ -8,6 +8,7 @@ use App\Models\TaxSetting;
 use App\Models\User;
 use App\Support\AccessControl;
 use App\Support\ChartOfAccountsSynchronizer;
+use App\Support\SaaS\SubscriptionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -59,11 +60,13 @@ class AuthController extends Controller
             'country_code' => $validated['country_code'],
             'currency' => $taxConfig['currency'],
             'fiscal_year_start' => $taxConfig['fiscal_year_start'],
-            'subscription_plan' => 'basic',
+            'subscription_plan' => (string) config('saas.default_trial_plan', 'growth'),
             'subscription_status' => 'trial',
             'subscription_start' => now(),
-            'subscription_end' => now()->addDays(14),
+            'subscription_end' => now()->addDays((int) config('saas.trial_days', 14)),
         ]);
+
+        app(SubscriptionService::class)->startTrialForCompany($company);
 
         DB::table('tax_profiles')->insert([
             'company_id' => $company->id,

@@ -7,6 +7,7 @@ use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ProductReportController;
 use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\BillingController;
 use App\Http\Controllers\TaxFormController;
 use App\Http\Controllers\LocalizationController;
 
@@ -42,10 +43,12 @@ Route::middleware(['auth', 'password.change', 'company'])->group(function () {
         Route::patch('/invoices/{invoice}/send', [AccountingPageController::class, 'sendInvoice'])->name('invoices.send');
         Route::get('/invoices/{invoice}', [AccountingPageController::class, 'invoiceShow'])->name('invoices.show');
 
-        Route::get('/sales-channels', [AccountingPageController::class, 'salesChannels'])->name('sales_channels.index');
-        Route::post('/sales-channels', [AccountingPageController::class, 'storeSalesChannel'])->name('sales_channels.store');
-        Route::put('/sales-channels/{salesChannel}', [AccountingPageController::class, 'updateSalesChannel'])->name('sales_channels.update');
-        Route::delete('/sales-channels/{salesChannel}', [AccountingPageController::class, 'destroySalesChannel'])->name('sales_channels.destroy');
+        Route::middleware('plan.feature:sales_channels')->group(function () {
+            Route::get('/sales-channels', [AccountingPageController::class, 'salesChannels'])->name('sales_channels.index');
+            Route::post('/sales-channels', [AccountingPageController::class, 'storeSalesChannel'])->name('sales_channels.store');
+            Route::put('/sales-channels/{salesChannel}', [AccountingPageController::class, 'updateSalesChannel'])->name('sales_channels.update');
+            Route::delete('/sales-channels/{salesChannel}', [AccountingPageController::class, 'destroySalesChannel'])->name('sales_channels.destroy');
+        });
 
     });
 
@@ -134,14 +137,20 @@ Route::middleware(['auth', 'password.change', 'company'])->group(function () {
         Route::put('/branches/{branch}', [AccountingPageController::class, 'updateBranch'])->name('branches.update');
         Route::delete('/branches/{branch}', [AccountingPageController::class, 'destroyBranch'])->name('branches.destroy');
 
-        Route::get('/hr', [AccountingPageController::class, 'hr'])->name('hr');
-        Route::get('/employees', [AccountingPageController::class, 'hr'])->name('employees.index');
-        Route::post('/employees', [AccountingPageController::class, 'storeEmployee'])->name('employees.store');
-        Route::put('/employees/{employee}', [AccountingPageController::class, 'updateEmployee'])->name('employees.update');
-        Route::delete('/employees/{employee}', [AccountingPageController::class, 'destroyEmployee'])->name('employees.destroy');
+        if (config('saas.modules.hr_enabled', false)) {
+            Route::get('/hr', [AccountingPageController::class, 'hr'])->name('hr');
+            Route::get('/employees', [AccountingPageController::class, 'hr'])->name('employees.index');
+            Route::post('/employees', [AccountingPageController::class, 'storeEmployee'])->name('employees.store');
+            Route::put('/employees/{employee}', [AccountingPageController::class, 'updateEmployee'])->name('employees.update');
+            Route::delete('/employees/{employee}', [AccountingPageController::class, 'destroyEmployee'])->name('employees.destroy');
+        }
     });
 
     Route::middleware('permission:manage_settings')->group(function () {
+        Route::get('/billing', [BillingController::class, 'index'])->name('billing.index');
+        Route::post('/billing/subscribe', [BillingController::class, 'subscribeWeb'])->name('billing.subscribe');
+        Route::post('/billing/cancel', [BillingController::class, 'cancelWeb'])->name('billing.cancel');
+
         Route::get('/settings', [AccountingPageController::class, 'settings'])->name('settings');
         Route::put('/settings/company', [AccountingPageController::class, 'updateCompanySettings'])->name('settings.company.update');
         Route::put('/settings/taxes', [AccountingPageController::class, 'updateTaxSettings'])->name('settings.taxes.update');

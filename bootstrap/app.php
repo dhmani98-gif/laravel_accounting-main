@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'company' => \App\Http\Middleware\EnsureCompanySetup::class,
             'permission' => \App\Http\Middleware\EnsurePermission::class,
             'password.change' => \App\Http\Middleware\EnsurePasswordChange::class,
+            'plan.feature' => \App\Http\Middleware\EnsurePlanFeature::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

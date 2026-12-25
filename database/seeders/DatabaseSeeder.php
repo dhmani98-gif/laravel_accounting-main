@@ -17,9 +17,12 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
         $this->call(RolePermissionSeeder::class);
+        $this->call(SubscriptionPlanSeeder::class);
         $this->call(MarketTaxFormSeeder::class);
         $this->call(SaudiVatFormSeeder::class);
-        $this->call(USAndGermanyTaxFoundationSeeder::class);
+        if (config('saas.modules.us_germany_tax_enabled', false)) {
+            $this->call(USAndGermanyTaxFoundationSeeder::class);
+        }
         $this->call(AdminSeeder::class);
         $this->call(DemoSalesReportsSeeder::class);
         $this->call(DemoPurchaseInventorySeeder::class);
