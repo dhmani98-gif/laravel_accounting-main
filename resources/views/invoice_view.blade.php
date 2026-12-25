@@ -6,6 +6,7 @@
     $canManageInvoices = auth()->user()->hasPermission('manage_invoices');
     $customerCountryLabel = $invoice->customer?->country ?: 'غير محددة';
     $customerCityLabel = $invoice->customer?->city ?: '-';
+    $zatcaRecord = \Illuminate\Support\Facades\DB::table('zatca_invoices')->where('invoice_id', $invoice->id)->first();
 @endphp
 
 @push('styles')
@@ -174,6 +175,57 @@
         </div>
     @endif
 
+    {{-- ZATCA FATOORA E-Invoicing Panel --}}
+    <div class="card mb-4 border-0 bg-light">
+        <div class="card-body">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h5 class="mb-1"><i class="fas fa-shield-halved text-primary me-2"></i>الفوترة الإلكترونية (فاتورة — ZATCA)</h5>
+                    <p class="text-muted small mb-0">توليد مستند UBL 2.1 XML، التوقيع الرقمي XAdES-BES، ورمز الاستجابة السريعة TLV QR.</p>
+                </div>
+                <div class="d-flex gap-2 align-items-center">
+                    @if ($zatcaRecord)
+                        <span class="badge bg-{{ in_array($zatcaRecord->status, ['cleared', 'reported'], true) ? 'success' : 'info' }}">{{ $zatcaRecord->status }}</span>
+                        @if (!empty($zatcaRecord->signed_xml_content))
+                            <span class="badge bg-success"><i class="fas fa-lock me-1"></i>XAdES-BES موقّعة</span>
+                        @endif
+                    @else
+                        <span class="badge bg-secondary">لم يتم التوليد بعد</span>
+                    @endif
+                </div>
+            </div>
+
+            @if ($zatcaRecord)
+                <div class="row g-2 small mb-3">
+                    <div class="col-md-4"><strong>UUID:</strong> <code>{{ $zatcaRecord->uuid }}</code></div>
+                    <div class="col-md-2"><strong>ICV:</strong> {{ $zatcaRecord->icv }}</div>
+                    <div class="col-md-3"><strong>النوع:</strong> {{ $zatcaRecord->invoice_type === 'standard' ? 'قياسية (B2B)' : 'مبسّطة (B2C)' }}</div>
+                    <div class="col-md-3"><strong>الحالة:</strong> {{ $zatcaRecord->clearance_status ?: ($zatcaRecord->reporting_status ?: $zatcaRecord->status) }}</div>
+                </div>
+            @endif
+
+            @if ($canManageInvoices)
+                <div id="invoiceZatcaMsg" class="d-none alert py-2 small mb-2"></div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="invoiceZatcaCall('POST', '/api/zatca/invoices/{{ $invoice->id }}/generate')">
+                        <i class="fas fa-qrcode me-1"></i>{{ $zatcaRecord ? 'إعادة التحقق من التوليد' : 'توليد وتوقيع الفاتورة الإلكترونية' }}
+                    </button>
+                    @if ($zatcaRecord)
+                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="invoiceZatcaCall('GET', '/api/zatca/invoices/{{ $invoice->id }}/verify')">
+                            <i class="fas fa-check-double me-1"></i>التحقق من التوقيع
+                        </button>
+                        <button type="button" class="btn btn-success btn-sm" onclick="invoiceZatcaCall('POST', '/api/zatca/invoices/{{ $invoice->id }}/submit', {mode:'auto'})">
+                            <i class="fas fa-paper-plane me-1"></i>إرسال لبوابة فاتورة
+                        </button>
+                        <a href="/api/zatca/invoices/{{ $invoice->id }}/xml" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-file-code me-1"></i>تنزيل UBL XML
+                        </a>
+                    @endif
+                </div>
+            @endif
+        </div>
+    </div>
+
     <div class="row">
         <div class="col-md-12">
             <div class="d-flex gap-2 justify-content-center flex-wrap">
@@ -200,3 +252,34 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+async function invoiceZatcaCall(method, url, body = null) {
+    const msgBox = document.getElementById('invoiceZatcaMsg');
+    try {
+        const res = await fetch(url, {
+            method,
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': @json(csrf_token())
+            },
+            body: body ? JSON.stringify(body) : null
+        });
+        const json = await res.json();
+        if (!res.ok) {
+            msgBox.className = 'alert alert-danger py-2 small mb-2';
+            msgBox.textContent = json.message || 'تعذّر تنفيذ العملية.';
+            return;
+        }
+        msgBox.className = 'alert alert-success py-2 small mb-2';
+        msgBox.textContent = json.data?.valid === true ? 'التوقيع الرقمي XAdES-BES صحيح ومطابق تشفيريًا.' : 'تمت العملية بنجاح. جارٍ التحديث...';
+        if (method !== 'GET') setTimeout(() => window.location.reload(), 700);
+    } catch (e) {
+        msgBox.className = 'alert alert-danger py-2 small mb-2';
+        msgBox.textContent = 'خطأ في الاتصال بالخادم.';
+    }
+}
+</script>
+@endpush

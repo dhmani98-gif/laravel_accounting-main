@@ -10,6 +10,7 @@ use App\Support\Zatca\ZatcaInvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 use InvalidArgumentException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,6 +20,34 @@ class ZatcaController extends Controller
     public function __construct(
         private readonly ZatcaInvoiceService $zatcaService,
     ) {
+    }
+
+    public function page(Request $request): View
+    {
+        $company = Company::findOrFail((int) $request->user()->company_id);
+        $device = DB::table('zatca_devices')
+            ->where('company_id', $company->id)
+            ->orderByDesc('updated_at')
+            ->first();
+
+        $invoices = Invoice::query()
+            ->where('company_id', $company->id)
+            ->orderByDesc('id')
+            ->limit(25)
+            ->get();
+
+        $zatcaByInvoice = DB::table('zatca_invoices')
+            ->where('company_id', $company->id)
+            ->whereIn('invoice_id', $invoices->pluck('id'))
+            ->get()
+            ->keyBy('invoice_id');
+
+        return view('zatca.index', [
+            'company' => $company,
+            'device' => $device,
+            'invoices' => $invoices,
+            'zatcaByInvoice' => $zatcaByInvoice,
+        ]);
     }
 
     public function showDevice(Request $request): JsonResponse
