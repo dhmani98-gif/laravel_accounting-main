@@ -10,6 +10,7 @@ use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\Request as HttpClientRequest;
 use Tests\TestCase;
 
 class ZatcaFatooraFlowTest extends TestCase
@@ -25,17 +26,31 @@ class ZatcaFatooraFlowTest extends TestCase
 
     public function test_zatca_egs_onboarding_ubl_generation_icv_pih_chaining_reporting_and_clearance(): void
     {
+        $issuedCertBase64 = null;
+        $caKey = @openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'secp256k1'])
+            ?: openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+
         Http::fake([
-            '*/compliance' => Http::response([
-                'requestID' => 1234567890,
-                'binarySecurityToken' => base64_encode('mock-compliance-cert'),
-                'secret' => 'mock-compliance-secret',
-            ], 200),
-            '*/production/csids' => Http::response([
-                'requestID' => 9876543210,
-                'binarySecurityToken' => base64_encode('mock-production-cert'),
-                'secret' => 'mock-production-secret',
-            ], 200),
+            '*/compliance' => function (HttpClientRequest $request) use ($caKey, &$issuedCertBase64) {
+                $csrPem = base64_decode((string) ($request->data()['csr'] ?? ''), true) ?: '';
+                $x509 = openssl_csr_sign($csrPem, null, $caKey, 365, ['digest_alg' => 'sha256']);
+                $certPem = '';
+                openssl_x509_export($x509, $certPem);
+                $issuedCertBase64 = base64_encode($certPem);
+
+                return Http::response([
+                    'requestID' => 1234567890,
+                    'binarySecurityToken' => $issuedCertBase64,
+                    'secret' => 'mock-compliance-secret',
+                ], 200);
+            },
+            '*/production/csids' => function () use (&$issuedCertBase64) {
+                return Http::response([
+                    'requestID' => 9876543210,
+                    'binarySecurityToken' => $issuedCertBase64,
+                    'secret' => 'mock-production-secret',
+                ], 200);
+            },
             '*/invoices/reporting/single' => Http::response([
                 'reportingStatus' => 'REPORTED',
                 'validationResults' => [
@@ -140,6 +155,7 @@ class ZatcaFatooraFlowTest extends TestCase
             ->assertJsonPath('data.pih', config('zatca.genesis_pih'))
             ->assertJsonPath('data.invoice_type', 'simplified')
             ->assertJsonPath('data.invoice_subtype', '0200000')
+            ->assertJsonPath('data.is_signed', true)
             ->assertJsonPath('data.status', 'generated');
 
         $hash1 = (string) $gen1->json('data.invoice_hash');
@@ -150,12 +166,24 @@ class ZatcaFatooraFlowTest extends TestCase
         $this->assertSame('1150.00', $decodedQr1[4]);
         $this->assertSame('150.00', $decodedQr1[5]);
         $this->assertSame($hash1, $decodedQr1[6]);
+        $this->assertNotEmpty($decodedQr1[7]);
+        $this->assertNotEmpty($decodedQr1[8]);
+        $this->assertNotEmpty($decodedQr1[9]);
+
+        // Verify XMLDSig (XAdES-BES) cryptographic signature via API
+        $this->getJson("/api/zatca/invoices/{$b2cInvoiceId}/verify")
+            ->assertOk()
+            ->assertJsonPath('data.valid', true);
 
         // Download UBL 2.1 XML
         $xmlResp = $this->get("/api/zatca/invoices/{$b2cInvoiceId}/xml");
         $xmlResp->assertOk();
         $this->assertStringContainsString('application/xml', (string) $xmlResp->headers->get('Content-Type'));
         $this->assertStringContainsString('urn:oasis:names:specification:ubl:schema:xsd:Invoice-2', $xmlResp->getContent());
+        $this->assertStringContainsString('ext:UBLExtensions', $xmlResp->getContent());
+        $this->assertStringContainsString('ds:SignatureValue', $xmlResp->getContent());
+        $this->assertStringContainsString('xades:SignedProperties', $xmlResp->getContent());
+        $this->assertStringContainsString('<cac:Signature>', $xmlResp->getContent());
         $this->assertStringContainsString('<cbc:ID>ICV</cbc:ID>', $xmlResp->getContent());
         $this->assertStringContainsString('<cbc:ID>QR</cbc:ID>', $xmlResp->getContent());
 

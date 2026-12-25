@@ -32,6 +32,8 @@ Route::middleware(['web', 'auth', 'password.change', 'company'])->prefix('zatca'
     Route::middleware('permission:manage_invoices')->group(function (): void {
         Route::get('/invoices/{invoiceId}', [ZatcaController::class, 'showInvoice'])->name('api.zatca.invoices.show');
         Route::post('/invoices/{invoiceId}/generate', [ZatcaController::class, 'generateInvoice'])->name('api.zatca.invoices.generate');
+        Route::post('/invoices/{invoiceId}/sign', [ZatcaController::class, 'signInvoice'])->name('api.zatca.invoices.sign');
+        Route::get('/invoices/{invoiceId}/verify', [ZatcaController::class, 'verifyInvoice'])->name('api.zatca.invoices.verify');
         Route::get('/invoices/{invoiceId}/xml', [ZatcaController::class, 'downloadXml'])->name('api.zatca.invoices.xml');
         Route::post('/invoices/{invoiceId}/submit', [ZatcaController::class, 'submitInvoice'])->name('api.zatca.invoices.submit');
     });

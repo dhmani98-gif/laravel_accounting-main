@@ -192,6 +192,29 @@ class ZatcaController extends Controller
         return response()->json(['data' => $this->serializeInvoice($record)]);
     }
 
+    public function signInvoice(Request $request, int $invoiceId): JsonResponse
+    {
+        $invoice = $this->invoiceForCompany($request, $invoiceId);
+
+        try {
+            $record = $this->zatcaService->signInvoice($invoice);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], Response::HTTP_CONFLICT);
+        }
+
+        return response()->json(['data' => $this->serializeInvoice($record)]);
+    }
+
+    public function verifyInvoice(Request $request, int $invoiceId): JsonResponse
+    {
+        $invoice = $this->invoiceForCompany($request, $invoiceId);
+        $result = $this->zatcaService->verifyInvoiceSignature($invoice);
+
+        return response()->json(['data' => $result], $result['valid'] ? Response::HTTP_OK : Response::HTTP_UNPROCESSABLE_ENTITY);
+    }
+
     private function invoiceForCompany(Request $request, int $invoiceId): Invoice
     {
         $invoice = Invoice::query()
@@ -248,6 +271,7 @@ class ZatcaController extends Controller
             'document_type_code' => $record->document_type_code,
             'invoice_subtype' => $record->invoice_subtype,
             'qr_tlv_base64' => $record->qr_tlv_base64,
+            'is_signed' => filled($record->signed_xml_content),
             'status' => $record->status,
             'clearance_status' => $record->clearance_status,
             'reporting_status' => $record->reporting_status,

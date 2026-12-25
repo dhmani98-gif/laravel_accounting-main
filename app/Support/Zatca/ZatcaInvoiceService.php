@@ -18,6 +18,7 @@ class ZatcaInvoiceService
         private readonly ZatcaComplianceValidator $validator,
         private readonly ZatcaUblXmlBuilder $xmlBuilder,
         private readonly ZatcaGatewayClient $gatewayClient,
+        private readonly ZatcaXmlSigner $xmlSigner,
     ) {
     }
 
@@ -255,6 +256,14 @@ class ZatcaInvoiceService
                 documentTypeCode: $documentTypeCode,
             );
 
+            $signedXml = null;
+            $qrTlvBase64 = $built['qr_tlv_base64'];
+            $signedResult = $this->trySignWithDevice($device, $built['xml']);
+            if ($signedResult !== null) {
+                $signedXml = $signedResult['signed_xml'];
+                $qrTlvBase64 = $signedResult['qr_tlv_base64'];
+            }
+
             $now = now();
             $recordId = DB::table('zatca_invoices')->insertGetId([
                 'company_id' => $company->id,
@@ -267,9 +276,9 @@ class ZatcaInvoiceService
                 'invoice_type' => $resolvedType,
                 'document_type_code' => $documentTypeCode,
                 'invoice_subtype' => $resolvedType === 'standard' ? '0100000' : '0200000',
-                'qr_tlv_base64' => $built['qr_tlv_base64'],
+                'qr_tlv_base64' => $qrTlvBase64,
                 'xml_content' => $built['xml'],
-                'signed_xml_content' => null,
+                'signed_xml_content' => $signedXml,
                 'status' => 'generated',
                 'zatca_warnings' => ! empty($validation['warnings']) ? json_encode($validation['warnings'], JSON_THROW_ON_ERROR) : null,
                 'created_at' => $now,
@@ -303,6 +312,18 @@ class ZatcaInvoiceService
         $device = DB::table('zatca_devices')->where('id', $record->zatca_device_id)->first();
         if (! $device) {
             throw new RuntimeException('No ZATCA EGS device is linked to this invoice.');
+        }
+
+        if (empty($record->signed_xml_content)) {
+            $signedResult = $this->trySignWithDevice($device, (string) $record->xml_content);
+            if ($signedResult !== null) {
+                DB::table('zatca_invoices')->where('id', $record->id)->update([
+                    'signed_xml_content' => $signedResult['signed_xml'],
+                    'qr_tlv_base64' => $signedResult['qr_tlv_base64'],
+                    'updated_at' => now(),
+                ]);
+                $record = DB::table('zatca_invoices')->where('id', $record->id)->first();
+            }
         }
 
         $resolvedMode = $mode === 'auto'
@@ -413,6 +434,95 @@ class ZatcaInvoiceService
         });
 
         return DB::table('zatca_invoices')->where('id', $record->id)->first();
+    }
+
+    /**
+     * Sign an already-generated ZATCA invoice using the linked EGS device's private key and X.509 CSID.
+     */
+    public function signInvoice(Invoice $invoice): object
+    {
+        $record = DB::table('zatca_invoices')->where('invoice_id', $invoice->id)->first();
+        if (! $record) {
+            $record = $this->generateForInvoice($invoice);
+        }
+
+        $device = DB::table('zatca_devices')->where('id', $record->zatca_device_id)->first();
+        if (! $device || empty($device->private_key_encrypted)) {
+            throw new RuntimeException('ZATCA EGS device private key is not configured.');
+        }
+
+        $certificate = $this->resolveDeviceCertificate($device);
+        if ($certificate === null || ! $this->xmlSigner->isValidX509Certificate($certificate)) {
+            throw new RuntimeException('A valid X.509 Compliance or Production CSID is required to sign the invoice XML.');
+        }
+
+        $signed = $this->xmlSigner->sign(
+            unsignedXml: (string) $record->xml_content,
+            privateKeyPem: Crypt::decryptString((string) $device->private_key_encrypted),
+            certificateOrCsid: $certificate,
+        );
+
+        DB::table('zatca_invoices')->where('id', $record->id)->update([
+            'signed_xml_content' => $signed['signed_xml'],
+            'qr_tlv_base64' => $signed['qr_tlv_base64'],
+            'updated_at' => now(),
+        ]);
+
+        return DB::table('zatca_invoices')->where('id', $record->id)->first();
+    }
+
+    /**
+     * Verify the XMLDSig (XAdES-BES) signature on a stored ZATCA invoice.
+     *
+     * @return array{valid: bool, errors: list<string>}
+     */
+    public function verifyInvoiceSignature(Invoice $invoice): array
+    {
+        $record = DB::table('zatca_invoices')->where('invoice_id', $invoice->id)->first();
+        if (! $record || empty($record->signed_xml_content)) {
+            return ['valid' => false, 'errors' => ['Invoice does not have a signed UBL XML document.']];
+        }
+
+        return $this->xmlSigner->verify((string) $record->signed_xml_content);
+    }
+
+    /**
+     * @return array{signed_xml: string, qr_tlv_base64: string}|null
+     */
+    private function trySignWithDevice(object $device, string $unsignedXml): ?array
+    {
+        if (empty($device->private_key_encrypted)) {
+            return null;
+        }
+
+        $certificate = $this->resolveDeviceCertificate($device);
+        if ($certificate === null || ! $this->xmlSigner->isValidX509Certificate($certificate)) {
+            return null;
+        }
+
+        $signed = $this->xmlSigner->sign(
+            unsignedXml: $unsignedXml,
+            privateKeyPem: Crypt::decryptString((string) $device->private_key_encrypted),
+            certificateOrCsid: $certificate,
+        );
+
+        return [
+            'signed_xml' => $signed['signed_xml'],
+            'qr_tlv_base64' => $signed['qr_tlv_base64'],
+        ];
+    }
+
+    private function resolveDeviceCertificate(object $device): ?string
+    {
+        if (! empty($device->production_csid_encrypted)) {
+            return Crypt::decryptString((string) $device->production_csid_encrypted);
+        }
+
+        if (! empty($device->compliance_csid_encrypted)) {
+            return Crypt::decryptString((string) $device->compliance_csid_encrypted);
+        }
+
+        return null;
     }
 
     /**
