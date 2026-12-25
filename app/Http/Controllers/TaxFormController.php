@@ -23,14 +23,42 @@ class TaxFormController extends Controller
 
     public function page(Request $request)
     {
+        $companyId = $this->companyId($request);
+        $company = DB::table('companies')
+            ->where('id', $companyId)
+            ->select(['id', 'name', 'country_code', 'currency', 'tax_number'])
+            ->first();
+
         $definitions = DB::table('tax_form_definitions')
             ->where('status', '!=', 'retired')
             ->orderByDesc('tax_year')
             ->orderBy('jurisdiction')
+            ->orderBy('code')
+            ->get();
+
+        $runs = DB::table('tax_return_runs as run')
+            ->join('tax_form_definitions as form', 'form.id', '=', 'run.tax_form_definition_id')
+            ->where('run.company_id', $companyId)
+            ->select([
+                'run.id',
+                'run.status',
+                'run.period_start',
+                'run.period_end',
+                'run.updated_at',
+                'form.code as form_code',
+                'form.name as form_name',
+                'form.jurisdiction',
+                'form.period_type',
+            ])
+            ->orderByDesc('run.id')
+            ->limit(20)
             ->get();
 
         return view('tax.forms', [
+            'company' => $company,
             'definitions' => $definitions,
+            'runs' => $runs,
+            'canManageAccounts' => (bool) $request->user()?->hasPermission('manage_accounts'),
             'currencies' => config('payment.currencies', []),
             'gateways' => config('payment.gateways', []),
         ]);
@@ -239,6 +267,7 @@ class TaxFormController extends Controller
                 'field.label',
                 'field.data_type',
                 'field.scale',
+                'field.formula',
                 'value.raw_numeric_value',
                 'value.reported_numeric_value',
                 'value.text_value',
@@ -258,6 +287,8 @@ class TaxFormController extends Controller
                 'label' => $value->label,
                 'data_type' => $value->data_type,
                 'scale' => (int) $value->scale,
+                'formula' => $value->formula,
+                'is_formula' => filled($value->formula),
                 'raw_value' => $value->raw_numeric_value === null
                     ? null
                     : $this->decimalString($value->raw_numeric_value, (int) $value->scale),
@@ -311,6 +342,7 @@ class TaxFormController extends Controller
                 'fields' => $values,
                 'validations' => $validations,
                 'can_edit' => $this->canEdit($run),
+                'can_approve' => $this->canApprove($run, $validations),
                 'can_export' => $this->canExport($run, $validations),
             ],
         ], $status);
@@ -349,6 +381,7 @@ class TaxFormController extends Controller
                 'override_reason' => $validated['override_reason'],
                 'updated_at' => now(),
             ]);
+            $this->taxMappingService->recalculateFormulaFieldsForRun((int) $run->id);
             DB::table('tax_return_runs')->where('id', $run->id)->update([
                 'status' => 'ready_for_review',
                 'updated_at' => now(),
@@ -416,6 +449,107 @@ class TaxFormController extends Controller
         ]);
     }
 
+    public function approve(Request $request, int $taxReturnRunId): JsonResponse
+    {
+        $run = $this->runForCompany($request, $taxReturnRunId);
+        $this->assertEditable($run);
+
+        $blockingValidations = DB::table('tax_validations')
+            ->where('tax_return_run_id', $run->id)
+            ->where('status', 'open')
+            ->where('severity', 'error')
+            ->exists();
+
+        abort_if($blockingValidations, 422, 'The return has blocking validation errors and cannot be approved.');
+
+        $snapshotValues = DB::table('tax_return_values as value')
+            ->join('tax_form_fields as field', 'field.id', '=', 'value.tax_form_field_id')
+            ->where('value.tax_return_run_id', $run->id)
+            ->orderBy('field.id')
+            ->get(['field.field_key', 'value.reported_numeric_value'])
+            ->mapWithKeys(fn (object $row): array => [$row->field_key => (string) $row->reported_numeric_value])
+            ->all();
+
+        $outputHash = hash('sha256', json_encode($snapshotValues, JSON_THROW_ON_ERROR));
+
+        DB::transaction(function () use ($request, $run, $outputHash, $snapshotValues): void {
+            DB::table('tax_return_runs')->where('id', $run->id)->update([
+                'status' => 'approved',
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+                'output_hash' => $outputHash,
+                'updated_at' => now(),
+            ]);
+
+            DB::table('tax_audit_events')->insert([
+                'company_id' => $run->company_id,
+                'tax_return_run_id' => $run->id,
+                'user_id' => $request->user()->id,
+                'event_type' => 'tax_return_approved',
+                'entity_type' => 'tax_return_run',
+                'entity_id' => $run->id,
+                'payload_hash' => $outputHash,
+                'before_snapshot' => json_encode(['status' => $run->status], JSON_THROW_ON_ERROR),
+                'after_snapshot' => json_encode(['status' => 'approved', 'values' => $snapshotValues], JSON_THROW_ON_ERROR),
+                'reason' => 'Return approved and locked for preparation export.',
+                'occurred_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return $this->showRun($request, (int) $run->id);
+    }
+
+    public function export(Request $request, int $taxReturnRunId): JsonResponse
+    {
+        $run = $this->runForCompany($request, $taxReturnRunId);
+        $blockingValidations = DB::table('tax_validations')
+            ->where('tax_return_run_id', $run->id)
+            ->where('status', 'open')
+            ->where('severity', 'error')
+            ->exists();
+
+        abort_if($blockingValidations, 422, 'The return has blocking validation errors and cannot be exported.');
+        abort_unless(in_array($run->status, ['calculated', 'ready_for_review', 'approved'], true), 409, 'The return is not ready for export.');
+
+        $company = DB::table('companies')
+            ->where('id', $run->company_id)
+            ->select(['id', 'name', 'country_code', 'currency', 'tax_number'])
+            ->first();
+
+        $runPayload = $this->showRun($request, (int) $run->id)->getData(true)['data'];
+
+        $exportPayload = [
+            'exported_at' => now()->toIso8601String(),
+            'filing_notice' => 'Preparation export only. Review all figures and submit manually through the official ZATCA portal. No government filing was transmitted.',
+            'company' => [
+                'id' => (int) ($company->id ?? $run->company_id),
+                'name' => $company->name ?? null,
+                'country_code' => $company->country_code ?? null,
+                'currency' => $company->currency ?? null,
+                'tax_number' => $company->tax_number ?? null,
+            ],
+            'run' => $runPayload['run'],
+            'fields' => $runPayload['fields'],
+            'validations' => $runPayload['validations'],
+        ];
+
+        $response = response()->json(['data' => $exportPayload]);
+
+        if ($request->boolean('download')) {
+            $filename = sprintf(
+                '%s-%s-to-%s.json',
+                Str::slug((string) $run->form_code),
+                $run->period_start,
+                $run->period_end
+            );
+            $response->header('Content-Disposition', 'attachment; filename="' . $filename . '"');
+        }
+
+        return $response;
+    }
+
     private function runForCompany(Request $request, int $taxReturnRunId): object
     {
         $run = DB::table('tax_return_runs as run')
@@ -449,6 +583,12 @@ class TaxFormController extends Controller
     private function canEdit(object $run): bool
     {
         return in_array($run->status, ['draft', 'calculated', 'validation_failed', 'ready_for_review'], true);
+    }
+
+    private function canApprove(object $run, $validations): bool
+    {
+        return $this->canEdit($run)
+            && $validations->where('severity', 'error')->where('status', 'open')->isEmpty();
     }
 
     private function canExport(object $run, $validations): bool

@@ -267,4 +267,133 @@ class TaxMappingServiceTest extends TestCase
         $this->assertSame('required_mapping_missing', $calculation['validations'][0]['rule_code']);
         $this->assertSame('error', $calculation['validations'][0]['severity']);
     }
+
+    public function test_it_evaluates_nested_formulas_with_decimal_precision(): void
+    {
+        $companyId = DB::table('companies')->insertGetId([
+            'name' => 'Formula Precision Test Co',
+            'country_code' => 'SA',
+            'currency' => 'SAR',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $userId = DB::table('users')->insertGetId([
+            'name' => 'Formula Tester',
+            'first_name' => 'Formula',
+            'last_name' => 'Tester',
+            'email' => 'formula-tester@example.test',
+            'password' => 'secret',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $outputAccountId = DB::table('accounts')->insertGetId([
+            'code' => '2105',
+            'name' => 'Output VAT',
+            'account_type' => 'liability',
+            'company_id' => $companyId,
+            'is_active' => true,
+            'is_system' => true,
+            'balance' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $inputAccountId = DB::table('accounts')->insertGetId([
+            'code' => '1107',
+            'name' => 'Input VAT',
+            'account_type' => 'asset',
+            'company_id' => $companyId,
+            'is_active' => true,
+            'is_system' => true,
+            'balance' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $entryId = DB::table('journal_entries')->insertGetId([
+            'entry_number' => 'JE-FORMULA-1',
+            'entry_date' => '2026-02-15',
+            'description' => 'VAT test entry',
+            'entry_type' => 'manual',
+            'status' => 'posted',
+            'total_debit' => 1500.00,
+            'total_credit' => 1500.00,
+            'company_id' => $companyId,
+            'created_by' => $userId,
+            'posted_by' => $userId,
+            'posted_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('journal_lines')->insert([
+            ['journal_entry_id' => $entryId, 'account_id' => $outputAccountId, 'description' => 'Output VAT', 'debit' => 0, 'credit' => 1500.005],
+            ['journal_entry_id' => $entryId, 'account_id' => $inputAccountId, 'description' => 'Input VAT', 'debit' => 600.002, 'credit' => 0],
+        ]);
+
+        $definitionId = DB::table('tax_form_definitions')->insertGetId([
+            'code' => 'SA-FORMULA-TEST',
+            'name' => 'Formula test form',
+            'jurisdiction' => 'SA',
+            'tax_year' => 2026,
+            'period_type' => 'quarterly',
+            'version' => '1.0',
+            'status' => 'approved',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $outFieldId = DB::table('tax_form_fields')->insertGetId([
+            'tax_form_definition_id' => $definitionId,
+            'field_key' => 'output_vat',
+            'form_line' => '1',
+            'label' => 'Output VAT',
+            'data_type' => 'decimal',
+            'scale' => 2,
+            'rounding_policy' => 'half_up',
+            'sign_policy' => 'normal',
+            'zero_policy' => 'emit_zero',
+            'is_required' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $inFieldId = DB::table('tax_form_fields')->insertGetId([
+            'tax_form_definition_id' => $definitionId,
+            'field_key' => 'input_vat',
+            'form_line' => '2',
+            'label' => 'Input VAT',
+            'data_type' => 'decimal',
+            'scale' => 2,
+            'rounding_policy' => 'half_up',
+            'sign_policy' => 'normal',
+            'zero_policy' => 'emit_zero',
+            'is_required' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tax_form_fields')->insert([
+            'tax_form_definition_id' => $definitionId,
+            'field_key' => 'net_vat',
+            'form_line' => '3',
+            'label' => 'Net VAT',
+            'data_type' => 'decimal',
+            'scale' => 2,
+            'rounding_policy' => 'half_up',
+            'sign_policy' => 'normal',
+            'zero_policy' => 'emit_zero',
+            'is_required' => true,
+            'formula' => 'output_vat - input_vat',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tax_form_field_account_mappings')->insert([
+            ['tax_form_field_id' => $outFieldId, 'company_id' => $companyId, 'account_id' => $outputAccountId, 'tax_tag' => 'out', 'direction' => 'both', 'mapping_mode' => 'include', 'created_at' => now(), 'updated_at' => now()],
+            ['tax_form_field_id' => $inFieldId, 'company_id' => $companyId, 'account_id' => $inputAccountId, 'tax_tag' => 'in', 'direction' => 'both', 'mapping_mode' => 'include', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $calculation = app(TaxMappingService::class)->calculateForm($companyId, $definitionId, '2026-01-01', '2026-03-31');
+
+        $this->assertSame('1500.01', $calculation['fields']['output_vat']['reported_value']);
+        $this->assertSame('600.00', $calculation['fields']['input_vat']['reported_value']);
+        $this->assertSame('900.003000000000', $calculation['fields']['net_vat']['raw_value']);
+        $this->assertSame('900.00', $calculation['fields']['net_vat']['reported_value']);
+        $this->assertSame('output_vat - input_vat', $calculation['fields']['net_vat']['provenance']['formula']);
+        $this->assertSame([], $calculation['validations']);
+    }
 }
